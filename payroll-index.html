@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Shifly - 給与確認</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif; background:#f8fafc; color:#0f172a; }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 14px; }
+  h2 { font-size:16px; margin: 0 0 14px; }
+  h3 { font-size:14px; margin: 0 0 10px; }
+  label { display:block; font-size:12px; color:#64748b; margin-bottom:4px; }
+  input, select { border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; font-size:13px; font-family:inherit; }
+  input:not([type=checkbox]) { width:100%; margin-bottom:10px; }
+  button { background:#0d9488; color:#fff; border:none; border-radius:8px; padding:9px 14px; font-size:13px; font-weight:600; cursor:pointer; }
+  button.secondary { background:#fff; color:#334155; border:1px solid #cbd5e1; }
+  button.small { padding:5px 9px; font-size:12px; }
+  .card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:16px; margin-bottom:16px; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .top { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+  .logout { font-size:12px; color:#94a3b8; background:none; border:none; cursor:pointer; }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  th, td { text-align:right; padding:7px 8px; border-bottom:1px solid #f1f5f9; white-space:nowrap; }
+  th:first-child, td:first-child { text-align:left; }
+  th { color:#94a3b8; font-size:10px; text-transform:uppercase; }
+  .hidden { display:none; }
+  .error { color:#e11d48; font-size:12px; margin: -6px 0 10px; }
+  .muted { color:#94a3b8; font-size:12px; }
+  .navrow { display:flex; align-items:center; gap:8px; margin-bottom:14px; }
+  #loading { text-align:center; color:#94a3b8; padding:60px 0; font-size:13px; }
+  .badge { font-size:11px; padding:2px 7px; border-radius:99px; }
+  .badge.salaried { background:#f0fdfa; color:#0d9488; }
+  .badge.hourly { background:#eff6ff; color:#2563eb; }
+  .gridwrap { overflow-x:auto; }
+  .totalrow td { font-weight:700; background:#f8fafc; }
+  .modal-overlay { position:fixed; inset:0; background:rgba(15,23,42,.4); display:none; align-items:center; justify-content:center; z-index:50; padding:16px; }
+  .modal-box { background:#fff; border-radius:14px; padding:18px; width:100%; max-width:420px; max-height:88vh; overflow-y:auto; }
+  .detailrow { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #f1f5f9; font-size:13px; }
+  .detailrow.total { font-weight:700; border-top:2px solid #334155; border-bottom:none; margin-top:6px; padding-top:10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="loading">読み込み中...</div>
+
+  <div id="loginView" class="hidden" style="max-width:360px; margin:60px auto;">
+    <h2>💴 給与確認ログイン</h2>
+    <label>管理者パスワード</label>
+    <input id="adminPw" type="password" />
+    <div class="muted" style="margin-bottom:10px;">他サイトと共通の管理者パスワードです</div>
+    <div id="loginError" class="error hidden"></div>
+    <button onclick="doLogin()">ログイン</button>
+    <div style="text-align:center; margin-top:10px;">
+      <a onclick="requestPasswordReset()" style="font-size:12px; color:#0d9488; cursor:pointer;">パスワードを忘れた場合</a>
+    </div>
+    <div id="resetMsg" class="muted hidden" style="margin-top:10px; text-align:center;"></div>
+  </div>
+
+  <div id="mainView" class="hidden">
+    <div class="top">
+      <h2 style="margin:0">給与確認</h2>
+      <button class="logout" onclick="logout()">ログアウト</button>
+    </div>
+
+    <div class="tabs" style="display:flex; gap:6px; margin-bottom:14px;">
+      <div class="tab active" id="tabPayroll" onclick="switchMainTab('payroll')" style="padding:7px 12px; border-radius:8px; font-size:13px; cursor:pointer; background:#0f172a; color:#fff;">給与一覧</div>
+      <div class="tab" id="tabGrades" onclick="switchMainTab('grades')" style="padding:7px 12px; border-radius:8px; font-size:13px; cursor:pointer; background:#fff; color:#64748b; border:1px solid #e2e8f0;">標準報酬月額(定時決定)</div>
+    </div>
+
+    <div id="viewPayroll">
+      <div class="navrow">
+        <button class="secondary small" onclick="changeMonth(-1)">←</button>
+        <div id="monthLabel" style="font-weight:600; font-size:14px;"></div>
+        <button class="secondary small" onclick="changeMonth(1)">→</button>
+        <button class="secondary small" onclick="showRatesModal()">雇用保険料率の設定</button>
+      </div>
+
+      <div class="card gridwrap">
+        <table>
+          <thead>
+            <tr>
+              <th>スタッフ</th><th>形態</th><th>出勤日数</th><th>実働時間</th>
+              <th>基本給</th><th>残業代</th><th>深夜手当</th><th>交通費</th>
+              <th>総支給額</th><th>社保控除</th><th>差引支給額</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="payrollBody"></tbody>
+        </table>
+      </div>
+      <p class="muted">
+        時間外(1日8時間超、または週40時間超)は1.25倍、深夜(22:00〜5:00)は時給制の場合1.25倍(時間外と重複時は1.5倍)で計算しています。
+        週の区切りは日曜始まりです。月をまたぐ週は、その月に含まれる日数分だけで計算しているため、月の境目付近は実際の週間労働時間と多少ずれる場合があります。
+        月給制は、所定労働時間から算出した時間単価をもとに、みなし残業時間を超えた分の残業代・深夜割増分だけを追加で計算しています。
+        社会保険料(健康保険・介護保険・厚生年金・子ども子育て支援金)は、愛知県(協会けんぽ愛知支部)の令和8年度・標準報酬月額の等級表を参照して計算しています。
+        「標準報酬月額(定時決定)」タブで確定済みのスタッフはその金額を、未確定のスタッフはその月の実際の支給額を仮に使って計算しています(社保控除に⚠️が付いているスタッフは未確定です)。
+      </p>
+    </div>
+
+    <div id="viewGrades" class="hidden">
+      <div class="card">
+        <h3>定時決定を実施する</h3>
+        <p class="muted">4〜6月の3ヶ月分の実際の支給額を平均して、標準報酬月額を確定します(その年の9月〜翌年8月まで適用)。</p>
+        <div class="row">
+          <div style="flex:1">
+            <label>対象スタッフ</label>
+            <select id="detStaffSelect"></select>
+          </div>
+          <div style="flex:1">
+            <label>算定年(4〜6月を使う年)</label>
+            <input id="detBaseYear" type="number" />
+          </div>
+        </div>
+        <button onclick="runAnnualDetermination()">この内容で計算・確定する</button>
+        <div id="detResult" class="muted hidden" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="card">
+        <h3>手動で設定する(随時改定など)</h3>
+        <p class="muted">契約の時給・所定労働時間が大きく変わった場合など、年の途中で見直す場合はこちらから直接設定してください。</p>
+        <div class="row">
+          <div style="flex:1">
+            <label>対象スタッフ</label>
+            <select id="manStaffSelect"></select>
+          </div>
+          <div style="flex:1">
+            <label>標準報酬月額(円)</label>
+            <input id="manAmount" type="number" placeholder="例) 240000" />
+          </div>
+        </div>
+        <div class="row">
+          <div style="flex:1"><label>適用開始日</label><input id="manFrom" type="date" /></div>
+          <div style="flex:1"><label>適用終了日(空欄なら無期限)</label><input id="manTo" type="date" /></div>
+        </div>
+        <button onclick="runManualSet()">この内容で設定する</button>
+        <div id="manResult" class="muted hidden" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="card gridwrap">
+        <h3>現在の確定状況</h3>
+        <table>
+          <thead><tr><th>スタッフ</th><th>標準報酬月額</th><th>適用期間</th><th>備考</th></tr></thead>
+          <tbody id="gradesBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="detailModal" class="modal-overlay">
+    <div class="modal-box">
+      <h3 id="detailTitle">給与内訳</h3>
+      <div id="detailBody"></div>
+      <button class="secondary" style="margin-top:14px; width:100%;" onclick="closeDetailModal()">閉じる</button>
+    </div>
+  </div>
+
+  <div id="ratesModal" class="modal-overlay">
+    <div class="modal-box">
+      <h3>雇用保険料率の設定</h3>
+      <p class="muted">
+        健康保険・介護保険・厚生年金・子ども子育て支援金は、愛知県(協会けんぽ愛知支部)の令和8年度・標準報酬月額の等級表をそのまま使って正確に計算しているため、設定の必要はありません。
+        雇用保険は等級表が無く賃金額にそのまま料率をかける方式のため、ここでだけ料率を設定できます(初期値は令和8年度・一般の事業の本人負担分 0.5% です)。
+      </p>
+      <label>雇用保険料率(%・本人負担分)</label>
+      <input id="rateEmployment" type="number" step="0.01" />
+      <div class="row">
+        <button class="secondary" onclick="closeRatesModal()">閉じる</button>
+        <button onclick="saveRates()">保存する</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_URL = "https://script.google.com/macros/s/AKfycbyP-90_0DWihGMiTeXbswopy2XkjcOkGy9pnFhnvV_4uXU8D6EcVxsULKn1z7NYBzsi/exec";
+
+async function apiCall(action, payload) {
+  const res = await fetch(API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ action, payload: payload || {} }),
+  });
+  const json = await res.json();
+  if (!json.ok) throw new Error(json.error || "unknown error");
+  return json.data;
+}
+function yen(n) {
+  return "¥" + Math.round(Number(n) || 0).toLocaleString("ja-JP");
+}
+
+let staffList = [];
+let ym = (() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() + 1 }; })();
+let payrollRows = [];
+
+function init() {
+  document.getElementById("loading").classList.add("hidden");
+  document.getElementById("loginView").classList.remove("hidden");
+}
+init();
+
+async function doLogin() {
+  const pw = document.getElementById("adminPw").value;
+  const errEl = document.getElementById("loginError");
+  errEl.classList.add("hidden");
+  try {
+    const result = await apiCall("adminLogin", { password: pw });
+    if (!result.ok) {
+      errEl.textContent = "パスワードが違います。";
+      errEl.classList.remove("hidden");
+      return;
+    }
+    staffList = await apiCall("getStaffList");
+    document.getElementById("loginView").classList.add("hidden");
+    document.getElementById("mainView").classList.remove("hidden");
+    populateStaffSelects();
+    await renderPayroll();
+  } catch (e) {
+    errEl.textContent = "通信エラー: " + e.message;
+    errEl.classList.remove("hidden");
+  }
+}
+
+function switchMainTab(key) {
+  document.getElementById("tabPayroll").style.background = key === "payroll" ? "#0f172a" : "#fff";
+  document.getElementById("tabPayroll").style.color = key === "payroll" ? "#fff" : "#64748b";
+  document.getElementById("tabGrades").style.background = key === "grades" ? "#0f172a" : "#fff";
+  document.getElementById("tabGrades").style.color = key === "grades" ? "#fff" : "#64748b";
+  document.getElementById("viewPayroll").classList.toggle("hidden", key !== "payroll");
+  document.getElementById("viewGrades").classList.toggle("hidden", key !== "grades");
+  if (key === "grades") renderGradesList();
+}
+
+function populateStaffSelects() {
+  const insuredStaff = staffList.filter((s) => s.socialInsurance);
+  const optionsHtml = insuredStaff.map((s) => `<option value="${s.id}">${s.name}</option>`).join("");
+  document.getElementById("detStaffSelect").innerHTML = optionsHtml || `<option value="">社保加入スタッフがいません</option>`;
+  document.getElementById("manStaffSelect").innerHTML = optionsHtml || `<option value="">社保加入スタッフがいません</option>`;
+  document.getElementById("detBaseYear").value = new Date().getFullYear();
+}
+
+async function runAnnualDetermination() {
+  const staffId = document.getElementById("detStaffSelect").value;
+  const baseYear = Number(document.getElementById("detBaseYear").value);
+  const result = document.getElementById("detResult");
+  if (!staffId) { alert("スタッフを選択してください"); return; }
+  result.textContent = "計算中...";
+  result.classList.remove("hidden");
+  try {
+    const r = await apiCall("performAnnualDetermination", { staffId, baseYear });
+    result.style.color = "#0d9488";
+    result.textContent = `✅ ${baseYear}年4-6月の平均支給額 ${yen(r.average)} → 標準報酬月額 ${yen(r.standardAmount)} を、${r.effectiveFrom}〜${r.effectiveTo}の期間で確定しました。`;
+    await renderGradesList();
+  } catch (e) {
+    result.style.color = "#e11d48";
+    result.textContent = "計算に失敗しました: " + e.message;
+  }
+}
+
+async function runManualSet() {
+  const staffId = document.getElementById("manStaffSelect").value;
+  const standardAmount = Number(document.getElementById("manAmount").value);
+  const effectiveFrom = document.getElementById("manFrom").value;
+  const effectiveTo = document.getElementById("manTo").value;
+  const result = document.getElementById("manResult");
+  if (!staffId || !standardAmount || !effectiveFrom) { alert("スタッフ・標準報酬月額・適用開始日を入力してください"); return; }
+  result.classList.remove("hidden");
+  try {
+    const r = await apiCall("setManualStandardAmount", { staffId, standardAmount, effectiveFrom, effectiveTo });
+    result.style.color = "#0d9488";
+    result.textContent = `✅ 標準報酬月額 ${yen(r.standardAmount)}(直近の等級に丸めています)で設定しました。`;
+    document.getElementById("manAmount").value = "";
+    document.getElementById("manFrom").value = "";
+    document.getElementById("manTo").value = "";
+    await renderGradesList();
+  } catch (e) {
+    result.style.color = "#e11d48";
+    result.textContent = "設定に失敗しました: " + e.message;
+  }
+}
+
+async function renderGradesList() {
+  const body = document.getElementById("gradesBody");
+  body.innerHTML = `<tr><td colspan="4" class="muted" style="text-align:center;">読み込み中...</td></tr>`;
+  let rows;
+  try {
+    rows = await apiCall("getInsuranceGradesList");
+  } catch (e) {
+    body.innerHTML = `<tr><td colspan="4" class="error" style="text-align:center;">読み込みに失敗しました: ${e.message}</td></tr>`;
+    return;
+  }
+  body.innerHTML = "";
+  rows.forEach((r) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${r.name}</td>
+      <td>${r.standardAmount ? yen(r.standardAmount) : `<span style="color:#e11d48;">⚠️未確定</span>`}</td>
+      <td>${r.effectiveFrom ? `${r.effectiveFrom} 〜 ${r.effectiveTo || "無期限"}` : "-"}</td>
+      <td class="muted">${r.note || ""}</td>
+    `;
+    body.appendChild(tr);
+  });
+  if (rows.length === 0) {
+    body.innerHTML = `<tr><td colspan="4" class="muted" style="text-align:center;">社会保険に加入しているスタッフがいません</td></tr>`;
+  }
+}
+
+async function requestPasswordReset() {
+  const msg = document.getElementById("resetMsg");
+  msg.textContent = "送信中...";
+  msg.classList.remove("hidden");
+  try {
+    const result = await apiCall("sendAdminPasswordReset");
+    if (!result.ok && result.error === "too_frequent") {
+      msg.textContent = "少し前にも送信しています。1分ほど待ってからもう一度お試しください。";
+      return;
+    }
+    msg.textContent = "登録されているメールアドレスに新しいパスワードを送信しました。メールをご確認ください。";
+  } catch (e) {
+    msg.textContent = "送信に失敗しました: " + e.message;
+  }
+}
+
+function logout() {
+  document.getElementById("mainView").classList.add("hidden");
+  document.getElementById("loginView").classList.remove("hidden");
+  document.getElementById("adminPw").value = "";
+}
+
+function changeMonth(n) {
+  const total = ym.y * 12 + (ym.m - 1) + n;
+  ym = { y: Math.floor(total / 12), m: (total % 12) + 1 };
+  renderPayroll();
+}
+
+async function renderPayroll() {
+  document.getElementById("monthLabel").textContent = ym.y + "年" + ym.m + "月";
+  const body = document.getElementById("payrollBody");
+  body.innerHTML = `<tr><td colspan="12" class="muted" style="text-align:center; padding:14px;">集計中...(打刻データが多いと少し時間がかかります)</td></tr>`;
+  try {
+    payrollRows = await apiCall("getPayrollSummary", { year: ym.y, month: ym.m });
+  } catch (e) {
+    body.innerHTML = `<tr><td colspan="12" class="error" style="text-align:center; padding:14px;">読み込みに失敗しました: ${e.message}</td></tr>`;
+    return;
+  }
+  body.innerHTML = "";
+  let totalGross = 0, totalNet = 0;
+  payrollRows.forEach((r) => {
+    totalGross += r.grossTotal;
+    totalNet += r.netTotal;
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${r.name}</td>
+      <td><span class="badge ${r.employmentType === "salaried" ? "salaried" : "hourly"}">${r.employmentType === "salaried" ? "月給制" : "時給制"}</span></td>
+      <td>${r.workedDays}日</td>
+      <td>${r.totalHours.toFixed(1)}h</td>
+      <td>${yen(r.basePay)}</td>
+      <td>${yen(r.otPay)}</td>
+      <td>${yen(r.nightPay)}</td>
+      <td>${yen(r.transportPay)}</td>
+      <td><b>${yen(r.grossTotal)}</b></td>
+      <td style="color:#e11d48;">-${yen(r.insuranceDeduction)}${r.insuranceBasis === "provisional" ? ' <span title="定時決定が未実施のため、この月の支給額から仮に計算しています">⚠️</span>' : ""}</td>
+      <td><b>${yen(r.netTotal)}</b></td>
+      <td><button class="secondary small" onclick="showDetail('${r.staffId}')">内訳</button></td>
+    `;
+    body.appendChild(tr);
+  });
+  if (payrollRows.length > 0) {
+    const trTotal = document.createElement("tr");
+    trTotal.className = "totalrow";
+    trTotal.innerHTML = `<td colspan="8">合計</td><td>${yen(totalGross)}</td><td></td><td>${yen(totalNet)}</td><td></td>`;
+    body.appendChild(trTotal);
+  } else {
+    body.innerHTML = `<tr><td colspan="12" class="muted" style="text-align:center; padding:14px;">スタッフが登録されていません</td></tr>`;
+  }
+}
+
+function showDetail(staffId) {
+  const r = payrollRows.find((x) => x.staffId === staffId);
+  if (!r) return;
+  document.getElementById("detailTitle").textContent = r.name + "さんの給与内訳(" + ym.y + "年" + ym.m + "月)";
+  document.getElementById("detailBody").innerHTML = `
+    <div class="detailrow"><span>出勤日数</span><span>${r.workedDays}日</span></div>
+    <div class="detailrow"><span>実働時間(合計)</span><span>${r.totalHours.toFixed(1)}時間</span></div>
+    <div class="detailrow"><span>　日中通常</span><span>${r.dayNormalHours.toFixed(1)}時間</span></div>
+    <div class="detailrow"><span>　日中残業(1日8h超・1.25倍)</span><span>${r.dayOTHours.toFixed(1)}時間</span></div>
+    <div class="detailrow"><span>　週残業(週40h超・1.25倍)</span><span>${r.weeklyOTHours.toFixed(1)}時間</span></div>
+    <div class="detailrow"><span>　深夜通常</span><span>${r.nightNormalHours.toFixed(1)}時間</span></div>
+    <div class="detailrow"><span>　深夜残業(1.5倍)</span><span>${r.nightOTHours.toFixed(1)}時間</span></div>
+    <div class="detailrow"><span>基本給${r.employmentType === "salaried" ? "(月給)" : "(時給分)"}</span><span>${yen(r.basePay)}</span></div>
+    <div class="detailrow"><span>残業代</span><span>${yen(r.otPay)}</span></div>
+    <div class="detailrow"><span>深夜手当</span><span>${yen(r.nightPay)}</span></div>
+    <div class="detailrow"><span>交通費</span><span>${yen(r.transportPay)}</span></div>
+    <div class="detailrow total"><span>総支給額</span><span>${yen(r.grossTotal)}</span></div>
+    <div class="detailrow"><span>社会保険料控除(本人負担分)${r.insuranceBasis === "provisional" ? " ⚠️未確定・暫定計算" : r.insuranceBasis === "fixed" ? "(標準報酬月額 " + yen(r.insuranceStandardAmount) + " で計算)" : ""}</span><span style="color:#e11d48;">-${yen(r.insuranceDeduction)}</span></div>
+    <div class="detailrow total"><span>差引支給額</span><span>${yen(r.netTotal)}</span></div>
+  `;
+  document.getElementById("detailModal").style.display = "flex";
+}
+function closeDetailModal() {
+  document.getElementById("detailModal").style.display = "none";
+}
+
+async function showRatesModal() {
+  try {
+    const rates = await apiCall("getInsuranceRates");
+    document.getElementById("rateEmployment").value = rates.employmentRate;
+  } catch (e) {
+    alert("料率の取得に失敗しました: " + e.message);
+    return;
+  }
+  document.getElementById("ratesModal").style.display = "flex";
+}
+function closeRatesModal() {
+  document.getElementById("ratesModal").style.display = "none";
+}
+async function saveRates() {
+  const payload = {
+    employmentRate: Number(document.getElementById("rateEmployment").value) || 0,
+  };
+  await apiCall("setInsuranceRates", payload);
+  closeRatesModal();
+  await renderPayroll();
+}
+</script>
+</body>
+</html>

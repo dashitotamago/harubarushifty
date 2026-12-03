@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Shifly - 打刻</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif; background:#f8fafc; color:#0f172a; }
+  .wrap { max-width: 420px; margin:0 auto; padding: 20px; }
+  a.back { font-size:12px; color:#94a3b8; text-decoration:none; }
+  h2 { font-size:16px; text-align:center; margin: 16px 0; }
+  label { display:block; font-size:12px; color:#64748b; margin-bottom:4px; }
+  input { width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:10px; font-size:14px; margin-bottom:12px; }
+  button { background:#0d9488; color:#fff; border:none; border-radius:8px; padding:11px 16px; font-size:14px; font-weight:600; cursor:pointer; width:100%; }
+  button.secondary { background:#fff; color:#334155; border:1px solid #cbd5e1; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .namebtn, .typebtn {
+    background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:22px 10px; text-align:center;
+    font-weight:600; font-size:14px; cursor:pointer;
+  }
+  .typebtn.in { color:#0d9488; } .typebtn.out { color:#64748b; }
+  .typebtn.bs { color:#d97706; } .typebtn.be { color:#0284c7; }
+  .error { color:#e11d48; font-size:12px; margin: -6px 0 10px; }
+  .hidden { display:none; }
+  video, #snapshot { width:100%; border-radius:16px; background:#000; }
+  .camwrap { position:relative; }
+  .capturebtn {
+    width:64px; height:64px; border-radius:50%; background:#fff; border:none; margin: 16px auto 0; display:block;
+    font-size:22px; box-shadow: 0 2px 8px rgba(0,0,0,.2);
+  }
+  #doneView { text-align:center; padding: 60px 0; }
+  #doneView img { width:96px; height:96px; border-radius:16px; object-fit:cover; margin-bottom:12px; }
+  #loading { text-align:center; color:#94a3b8; padding:60px 0; font-size:13px; }
+  .muted { color:#94a3b8; font-size:12px; text-align:center; margin-top:8px; }
+  .recentbox { background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:10px 14px; margin-bottom:14px; font-size:12px; }
+  .recentbox .title { font-weight:600; color:#334155; margin-bottom:6px; }
+  .recentbox .row { display:flex; justify-content:space-between; color:#64748b; padding:2px 0; }
+  .groomlist { background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:6px 16px; margin-bottom:14px; }
+  .groomitem { display:flex; align-items:center; gap:10px; padding:12px 0; border-bottom:1px solid #f1f5f9; font-size:14px; }
+  .groomitem:last-child { border-bottom:none; }
+  .groomitem input { width:auto; margin:0; }
+  button:disabled { background:#cbd5e1; cursor:not-allowed; }
+</style>
+</head>
+<body>
+<div class="wrap">
+    <div id="loading">読み込み中...</div>
+
+  <div id="gateView" class="hidden">
+    <h2>📷 端末パスコード</h2>
+    <p class="muted">打刻は店舗の端末からのみ行えます。</p>
+    <label>パスコード</label>
+    <input id="passcodeInput" inputmode="numeric" />
+    <div id="gateError" class="error hidden"></div>
+    <button onclick="checkGate()">この端末を打刻用にする</button>
+  </div>
+
+  <div id="staffView" class="hidden">
+    <h2>あなたの名前を選んでください</h2>
+    <div class="grid2" id="staffGrid"></div>
+  </div>
+
+  <div id="typeView" class="hidden">
+    <h2 id="typeStaffName"></h2>
+    <div class="recentbox" id="recentBox"></div>
+    <div class="grid2">
+      <div class="typebtn in" onclick="selectType('in')">🟢 出勤</div>
+      <div class="typebtn bs" onclick="selectType('breakStart')">☕ 休憩開始</div>
+      <div class="typebtn be" onclick="selectType('breakEnd')">🔄 休憩終了</div>
+      <div class="typebtn out" onclick="selectType('out')">⚪ 退勤</div>
+    </div>
+    <button class="secondary" style="margin-top:14px" onclick="backToStaff()">名前選択に戻る</button>
+  </div>
+
+  <div id="groomingView" class="hidden">
+    <h2>身だしなみチェック</h2>
+    <div class="groomlist" id="groomList"></div>
+    <button id="groomNextBtn" disabled onclick="passGrooming()">打刻する</button>
+    <button class="secondary" style="margin-top:10px" onclick="cancelGrooming()">戻る</button>
+  </div>
+
+  <div id="cameraView" class="hidden">
+    <div class="camwrap">
+      <video id="video" autoplay playsinline muted></video>
+      <img id="snapshot" class="hidden" />
+    </div>
+    <button class="capturebtn" id="captureBtn" onclick="capture()">●</button>
+    <div id="afterCapture" class="hidden" style="margin-top:10px;">
+      <div class="grid2">
+        <button class="secondary" onclick="retake()">撮り直す</button>
+        <button onclick="confirmPunch()">この写真で打刻する</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="doneView" class="hidden">
+    <img id="doneImg" />
+    <div style="font-size:14px; color:#94a3b8;" id="doneStaff"></div>
+    <div style="font-size:18px; font-weight:700;" id="doneLabel"></div>
+  </div>
+</div>
+
+<script>
+const API_URL = "https://script.google.com/macros/s/AKfycbzlnCgBZwGm89mtxAz-EJAx9-boongl5iZmzfUD8kWQN6BkXNkFiUlnzJsIbFFDFWfH/exec";
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function addDays(dateStr, n) {
+  const d = new Date(dateStr + "T00:00:00");
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function yen(n) {
+  return "¥" + Math.round(Number(n) || 0).toLocaleString("ja-JP");
+}
+function toMin(hhmm) {
+  if (!hhmm) return 0;
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+}
+async function apiCall(url, action, payload) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ action, payload: payload || {} }),
+  });
+  const json = await res.json();
+  if (!json.ok) throw new Error(json.error || "unknown error");
+  return json.data;
+}
+
+let allData = null;
+let unlocked = false;
+let selectedStaff = null;
+let selectedType = null;
+let stream = null;
+let capturedDataUrl = null;
+let staffList = [];
+
+async function init() {
+  try {
+    staffList = await apiCall(API_URL, "getStaffList");
+  } catch (e) {
+    document.getElementById("loading").textContent = "読み込みに失敗しました: " + e.message;
+    return;
+  }
+  document.getElementById("loading").classList.add("hidden");
+  document.getElementById("gateView").classList.remove("hidden");
+}
+init();
+
+async function checkGate() {
+  const code = document.getElementById("passcodeInput").value;
+  const result = await apiCall(API_URL, "checkPunchPasscode", { code });
+  if (!result.ok) {
+    document.getElementById("gateError").textContent = "パスコードが違います。";
+    document.getElementById("gateError").classList.remove("hidden");
+    return;
+  }
+  unlocked = true;
+  document.getElementById("gateView").classList.add("hidden");
+  showStaffGrid();
+}
+
+function showStaffGrid() {
+  const grid = document.getElementById("staffGrid");
+  grid.innerHTML = "";
+  staffList.forEach((s) => {
+    const div = document.createElement("div");
+    div.className = "namebtn";
+    div.textContent = s.name;
+    div.onclick = () => selectStaff(s);
+    grid.appendChild(div);
+  });
+  document.getElementById("staffView").classList.remove("hidden");
+}
+
+// 身だしなみチェック項目(ここを編集すれば項目を変更できます)
+const GROOMING_ITEMS = [
+  "制服を着用している",
+  "清潔感があり、身だしなみに問題がない",
+  "爪が短く清潔である(または手袋をする)",
+];
+
+const PUNCH_LABEL = { in: "🟢 出勤", out: "⚪ 退勤", breakStart: "☕ 休憩開始", breakEnd: "🔄 休憩終了" };
+
+async function selectStaff(s) {
+  selectedStaff = s;
+  document.getElementById("staffView").classList.add("hidden");
+  document.getElementById("typeStaffName").textContent = s.name + " さん";
+  document.getElementById("typeView").classList.remove("hidden");
+  renderRecentPunches([]);
+  document.getElementById("recentBox").innerHTML = `<div class="muted">読み込み中...</div>`;
+  try {
+    const recent = await apiCall(API_URL, "getRecentPunches", { staffId: s.id });
+    renderRecentPunches(recent);
+  } catch (e) {
+    document.getElementById("recentBox").innerHTML = `<div class="muted">直近の打刻を読み込めませんでした</div>`;
+  }
+}
+
+function renderRecentPunches(recent) {
+  const box = document.getElementById("recentBox");
+  if (!recent || !recent.length) {
+    box.innerHTML = `<div class="title">直近の打刻</div><div class="muted" style="text-align:left;">直近の打刻はありません</div>`;
+    return;
+  }
+  const rows = recent.map((p) => {
+    const d = new Date(p.timestamp);
+    const md = (d.getMonth() + 1) + "/" + d.getDate();
+    const hm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    return `<div class="row"><span>${PUNCH_LABEL[p.type] || p.type}</span><span>${md} ${hm}</span></div>`;
+  }).join("");
+  box.innerHTML = `<div class="title">直近の打刻(最新3件)</div>${rows}`;
+}
+
+function backToStaff() {
+  document.getElementById("typeView").classList.add("hidden");
+  document.getElementById("staffView").classList.remove("hidden");
+}
+
+async function selectType(type) {
+  selectedType = type;
+  if (type === "in") {
+    document.getElementById("typeView").classList.add("hidden");
+    showGrooming();
+    return;
+  }
+  await startCamera();
+}
+
+function showGrooming() {
+  const list = document.getElementById("groomList");
+  list.innerHTML = GROOMING_ITEMS.map((text, i) => `
+    <label class="groomitem">
+      <input type="checkbox" class="groomcheck" onchange="updateGroomBtn()" />
+      <span>${text}</span>
+    </label>
+  `).join("");
+  document.getElementById("groomNextBtn").disabled = true;
+  document.getElementById("groomingView").classList.remove("hidden");
+}
+
+function updateGroomBtn() {
+  const boxes = document.querySelectorAll(".groomcheck");
+  const allChecked = Array.from(boxes).every((b) => b.checked);
+  document.getElementById("groomNextBtn").disabled = !allChecked;
+}
+
+function cancelGrooming() {
+  document.getElementById("groomingView").classList.add("hidden");
+  document.getElementById("typeView").classList.remove("hidden");
+}
+
+async function passGrooming() {
+  document.getElementById("groomingView").classList.add("hidden");
+  await startCamera();
+}
+
+async function startCamera() {
+  document.getElementById("typeView").classList.add("hidden");
+  document.getElementById("cameraView").classList.remove("hidden");
+  document.getElementById("video").classList.remove("hidden");
+  document.getElementById("snapshot").classList.add("hidden");
+  document.getElementById("captureBtn").classList.remove("hidden");
+  document.getElementById("afterCapture").classList.add("hidden");
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+    document.getElementById("video").srcObject = stream;
+  } catch (e) {
+    alert("カメラを利用できませんでした。カメラへのアクセスを許可してください。");
+  }
+}
+
+function capture() {
+  const video = document.getElementById("video");
+  const canvas = document.createElement("canvas");
+  const w = 480;
+  const h = Math.round((video.videoHeight / video.videoWidth) * w) || 360;
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.translate(w, 0); ctx.scale(-1, 1);
+  ctx.drawImage(video, 0, 0, w, h);
+  capturedDataUrl = canvas.toDataURL("image/jpeg", 0.6);
+  document.getElementById("snapshot").src = capturedDataUrl;
+  document.getElementById("snapshot").classList.remove("hidden");
+  document.getElementById("video").classList.add("hidden");
+  document.getElementById("captureBtn").classList.add("hidden");
+  document.getElementById("afterCapture").classList.remove("hidden");
+}
+
+function retake() {
+  capturedDataUrl = null;
+  document.getElementById("snapshot").classList.add("hidden");
+  document.getElementById("video").classList.remove("hidden");
+  document.getElementById("captureBtn").classList.remove("hidden");
+  document.getElementById("afterCapture").classList.add("hidden");
+}
+
+async function confirmPunch() {
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  const now = new Date();
+  const date = todayStr();
+  try {
+    await apiCall(API_URL, "addPunch", {
+      staffId: selectedStaff.id,
+      date,
+      type: selectedType,
+      timestamp: now.toISOString(),
+      photoBase64: capturedDataUrl,
+    });
+  } catch (e) {
+    alert(e.message);
+    document.getElementById("cameraView").classList.add("hidden");
+    selectedType = null; capturedDataUrl = null;
+    document.getElementById("typeView").classList.remove("hidden");
+    return;
+  }
+  document.getElementById("cameraView").classList.add("hidden");
+  document.getElementById("doneImg").src = capturedDataUrl;
+  document.getElementById("doneStaff").textContent = selectedStaff.name + " さん";
+  const labelMap = { in: "出勤", out: "退勤", breakStart: "休憩開始", breakEnd: "休憩終了" };
+  document.getElementById("doneLabel").textContent = labelMap[selectedType] + " " +
+    String(now.getHours()).padStart(2,"0") + ":" + String(now.getMinutes()).padStart(2,"0") + " を記録しました";
+  document.getElementById("doneView").classList.remove("hidden");
+
+  setTimeout(() => {
+    document.getElementById("doneView").classList.add("hidden");
+    selectedStaff = null; selectedType = null; capturedDataUrl = null;
+    showStaffGrid();
+  }, 2800);
+}
+</script>
+</body>
+</html>

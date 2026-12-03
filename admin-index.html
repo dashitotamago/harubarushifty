@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Shifly - 管理者</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif; background:#f8fafc; color:#0f172a; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 12px; }
+  a.back { font-size:12px; color:#94a3b8; text-decoration:none; }
+  h2 { font-size:16px; margin: 0 0 14px; }
+  h3 { font-size:14px; margin: 0 0 10px; }
+  label { display:block; font-size:12px; color:#64748b; margin-bottom:4px; }
+  input, select { border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; font-size:13px; font-family:inherit; }
+  input:not([type=checkbox]) { width:100%; margin-bottom:10px; }
+  button { background:#0d9488; color:#fff; border:none; border-radius:8px; padding:9px 14px; font-size:13px; font-weight:600; cursor:pointer; }
+  button.secondary { background:#fff; color:#334155; border:1px solid #cbd5e1; }
+  button.danger { background:#fef2f2; color:#e11d48; }
+  button.small { padding:5px 9px; font-size:12px; }
+  .card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:16px; margin-bottom:16px; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .top { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+  .logout { font-size:12px; color:#94a3b8; background:none; border:none; cursor:pointer; }
+  .tabs { display:flex; gap:6px; margin-bottom:16px; flex-wrap:wrap; }
+  .tab { padding:7px 12px; border-radius:8px; font-size:13px; cursor:pointer; background:#fff; border:1px solid #e2e8f0; color:#64748b; }
+  .tab.active { background:#0f172a; color:#fff; border-color:#0f172a; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid #f1f5f9; }
+  th { color:#94a3b8; font-size:11px; text-transform:uppercase; }
+  .hidden { display:none; }
+  .error { color:#e11d48; font-size:12px; margin: -6px 0 10px; }
+  .hint { background:#f0fdfa; color:#0f766e; font-size:12px; padding:8px 10px; border-radius:8px; margin-bottom:12px; }
+  .muted { color:#94a3b8; font-size:12px; }
+  .navrow { display:flex; align-items:center; gap:8px; margin-bottom:14px; }
+  .datebar { display:flex; align-items:center; gap:6px; border:1px solid #e2e8f0; border-radius:8px; padding:6px 10px; background:#fff; }
+  #loading { text-align:center; color:#94a3b8; padding:60px 0; font-size:13px; }
+  .badge { font-size:11px; padding:2px 7px; border-radius:99px; }
+  .badge.ok { background:#f0fdfa; color:#0d9488; }
+  .badge.no { background:#f1f5f9; color:#94a3b8; }
+  .deadlinecard { border:1px solid #e2e8f0; border-radius:10px; padding:12px; margin-bottom:10px; }
+  .deadlinecard .row { align-items:flex-start; }
+  .deadlinecard .dtitle { font-size:13px; font-weight:700; color:#334155; }
+  .deadlinecard .ddesc { font-size:11px; color:#94a3b8; margin-top:2px; }
+  .positionitem { display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid #f1f5f9; }
+  .positionitem .swatch { width:18px; height:18px; border-radius:5px; flex-shrink:0; }
+  .positionitem .pname { flex:1; font-size:13px; font-weight:600; color:#334155; }
+  .segrow { display:flex; align-items:center; gap:6px; margin-bottom:8px; }
+  .segrow input[type=time] { width:auto; flex:1; margin:0; }
+  .segrow select { flex:1.4; margin:0; padding:8px 6px; font-size:12px; }
+  .segrow button { width:auto; padding:6px 8px; }
+  .reqgrid { display:flex; flex-wrap:wrap; gap:8px; }
+  .reqcell { width:64px; text-align:center; }
+  .reqcell label { font-size:10px; }
+  .reqcell input { width:100%; text-align:center; padding:6px 2px; margin:0; }
+
+  /* 横棒シフトグリッド */
+  .gridwrap { width:100%; }
+  .gridinner { width:100%; }
+  .ghead { display:flex; border-bottom:1px solid #f1f5f9; }
+  .gnamecol { width:90px; flex-shrink:0; padding:6px 6px; font-size:10px; color:#94a3b8; font-weight:600; }
+  .ghours { display:flex; flex:1; }
+  .ghour { flex:1; min-width:0; text-align:center; font-size:9px; color:#94a3b8; padding:5px 0; border-left:1px solid #f8fafc; overflow:hidden; white-space:nowrap; }
+  .gstatusrow { display:flex; flex:1; gap:1px; }
+  .gstatuscell { flex:1; height:7px; border-radius:2px; }
+  .gstatuscell.match { background:#4ade80; }
+  .gstatuscell.under { background:#60a5fa; }
+  .gstatuscell.over { background:#f87171; }
+  .gstatuscell.none { background:#e5e7eb; }
+  .growrap { display:flex; border-bottom:1px solid #f8fafc; }
+  .gname { width:90px; flex-shrink:0; padding:6px; }
+  .gname .n { font-size:12px; font-weight:700; color:#334155; }
+  .gname .w { font-size:10px; color:#94a3b8; }
+  .gtrack { position:relative; flex:1; padding:8px 0; cursor:crosshair; touch-action:none; }
+  .gdragpreview {
+    position:absolute; top:0; height:28px; background:#dbeafe; border:2px dashed #3b82f6; border-radius:4px;
+    font-size:10px; font-weight:700; color:#1d4ed8; line-height:24px; padding:0 5px; overflow:hidden; white-space:nowrap; pointer-events:none;
+  }
+  .glines { position:absolute; inset:0; display:flex; pointer-events:none; }
+  .gline { flex:1; border-left:1px solid #f8fafc; }
+  .gasn { position:relative; height:28px; margin-bottom:3px; }
+  .gasnbar {
+    position:absolute; top:0; height:28px; background:#dcfce7; border:1px solid #4ade80; border-radius:4px;
+    font-size:11px; font-weight:700; color:#166534; line-height:26px; padding:0 6px; overflow:hidden; white-space:nowrap; cursor:pointer;
+  }
+  .gasnbar:hover { background:#bbf7d0; }
+  .gasnbar.draft { background:#fef3c7; border-color:#f59e0b; color:#92400e; }
+  .gasnbar.draft:hover { background:#fde68a; }
+  .gasnbreak { position:absolute; top:0; height:28px; background:rgba(255,255,255,.65); border-left:1px dashed #4ade80; border-right:1px dashed #4ade80; pointer-events:none; }
+  .greq { position:relative; height:22px; }
+  .greqbar {
+    position:absolute; top:0; height:22px; background:transparent; border-top:1px solid #cbd5e1;
+    font-size:10px; color:#64748b; line-height:12px; padding-top:2px; overflow:hidden; white-space:nowrap;
+  }
+  .greqbar .memo { font-size:9px; color:#94a3b8; white-space:normal; }
+  .glegend { display:flex; gap:14px; font-size:11px; color:#94a3b8; margin-top:8px; flex-wrap:wrap; align-items:center; }
+  .glegend .sw { display:inline-block; width:16px; height:8px; border-radius:3px; vertical-align:middle; margin-right:4px; }
+
+  /* シフト編集モーダル */
+  .modal-overlay { position:fixed; inset:0; background:rgba(15,23,42,.4); display:flex; align-items:center; justify-content:center; z-index:50; padding:16px; }
+  .modal-box { background:#fff; border-radius:14px; padding:18px; width:100%; max-width:380px; max-height:88vh; overflow-y:auto; }
+  .modal-box h3 { margin-top:0; }
+  .modal-actions { display:flex; justify-content:space-between; align-items:center; margin-top:10px; }
+  .modal-overlay.hidden { display:none; }
+
+  /* 2週間・1ヶ月テーブル */
+  #periodTable { table-layout:fixed; width:100%; }
+  #periodTable th, #periodTable td { text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:10px; padding:4px 2px; }
+  #periodTable th:first-child, #periodTable td:first-child { text-align:left; background:#fff; width:70px; padding-left:6px; }
+  #periodTable td.pcell.on { background:#f0fdfa; color:#0f766e; font-weight:600; }
+  #periodTable td.pcell.on.draft { background:#fef3c7; color:#92400e; }
+  #periodTable .pname { font-weight:700; color:#334155; font-size:11px; }
+  #periodTable .phours { font-size:9px; color:#0d9488; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  
+  <div id="loading">読み込み中...</div>
+
+  <div id="loginView" class="hidden" style="max-width:360px; margin:60px auto;">
+    <h2>🛡️ 管理者ログイン</h2>
+    <label>管理者パスワード</label>
+    <input id="adminPw" type="password" />
+    <div class="muted" style="margin-bottom:10px;">初期パスワード: admin123</div>
+    <div id="loginError" class="error hidden"></div>
+    <button onclick="doAdminLogin()">ログイン</button>
+    <div style="text-align:center; margin-top:10px;">
+      <a onclick="requestPasswordReset()" style="font-size:12px; color:#0d9488; cursor:pointer;">パスワードを忘れた場合</a>
+    </div>
+    <div id="resetMsg" class="hint hidden" style="margin-top:10px;"></div>
+  </div>
+
+  <div id="mainView" class="hidden">
+    <div class="top">
+      <h2 style="margin:0">管理画面</h2>
+      <button class="logout" onclick="logout()">ログアウト</button>
+    </div>
+
+    <div class="tabs">
+      <div class="tab active" data-tab="grid" onclick="switchTab('grid')">シフト管理</div>
+      <div class="tab" data-tab="budget" onclick="switchTab('budget')">ボーナス</div>
+      <div class="tab" data-tab="settings" onclick="switchTab('settings')">設定</div>
+    </div>
+
+    <!-- シフト管理 -->
+    <div id="tab-grid">
+      <div class="tabs" style="margin-bottom:12px;">
+        <div class="tab active" data-view="day" onclick="switchGridView('day')">日別</div>
+        <div class="tab" data-view="2week" onclick="switchGridView('2week')">前半・後半</div>
+        <div class="tab" data-view="month" onclick="switchGridView('month')">1ヶ月</div>
+      </div>
+
+      <!-- 日別表示 -->
+      <div id="dayView">
+        <div class="navrow">
+          <button class="secondary small" onclick="gridChangeDay(-1)">←</button>
+          <div class="datebar">
+            <input id="gridDate" type="date" onchange="renderGrid()" />
+            <span id="gridDateWeekday" style="font-size:12px; font-weight:600; color:#64748b;"></span>
+          </div>
+          <button class="secondary small" onclick="gridChangeDay(1)">→</button>
+          <button class="secondary small" onclick="gridToday()">今日</button>
+          <button onclick="confirmDayShifts()">この日のシフトを確定</button>
+        </div>
+        <div class="navrow" style="justify-content:space-between;">
+          <div style="display:flex; align-items:center; gap:6px;">
+            <label style="margin:0; font-size:12px;">この日のモード:</label>
+            <select id="dayModeSelect" onchange="onDayModeChange()" style="width:auto; margin:0;"></select>
+            <span id="holidayBadge" class="badge no" style="display:none;">🎌祝日</span>
+          </div>
+          <div id="dayLaborCost" style="font-size:13px; font-weight:700; color:#334155;"></div>
+        </div>
+        <div id="dayConfirmMsg" class="hint hidden"></div>
+        <div class="card gridwrap">
+          <div class="gridinner">
+            <div class="ghead" style="border-bottom:none;">
+              <div class="gnamecol"></div>
+              <div class="ghours" id="gcountrow"></div>
+            </div>
+            <div class="ghead" style="border-bottom:none; padding-top:0;">
+              <div class="gnamecol"></div>
+              <div class="gstatusrow" id="gstatusrow"></div>
+            </div>
+            <div class="ghead">
+              <div class="gnamecol">スタッフ</div>
+              <div class="ghours" id="ghours"></div>
+            </div>
+            <div id="gridRows"></div>
+          </div>
+        </div>
+        <div class="glegend">
+          <span><span class="sw" style="background:#4ade80"></span>必要人数ちょうど</span>
+          <span><span class="sw" style="background:#60a5fa"></span>不足</span>
+          <span><span class="sw" style="background:#f87171"></span>過剰</span>
+        </div>
+        <div class="glegend">
+          <span><span class="sw" style="background:#dcfce7; border:1px solid #4ade80"></span>確定シフト(白い切れ目=休憩)</span>
+          <span><span class="sw" style="background:#fef3c7; border:1px solid #f59e0b"></span>未確定(スタッフにはまだ見えません)</span>
+          <span><span class="sw" style="background:transparent; border-top:1px solid #cbd5e1"></span>希望シフト</span>
+          <span>空いている場所をタップ&ドラッグでシフトを自動作成(動かさずタップすると入力画面)、既存の帯をタップで編集・削除</span>
+          <span>編集画面の「ポジション分け」で時間帯ごとに色分けできます</span>
+        </div>
+      </div>
+
+      <!-- 2週間・1ヶ月表示 -->
+      <div id="periodView" class="hidden">
+        <div class="navrow">
+          <button class="secondary small" onclick="periodChange(-1)">←</button>
+          <div id="periodLabel" style="font-weight:600; font-size:14px;"></div>
+          <button class="secondary small" onclick="periodChange(1)">→</button>
+          <button class="secondary small" onclick="periodToday()">今日</button>
+          <button onclick="confirmPeriodShifts()">この期間のシフトを確定</button>
+        </div>
+        <div class="navrow" style="justify-content:flex-end;">
+          <div id="periodLaborCost" style="font-size:13px; font-weight:700; color:#334155;"></div>
+        </div>
+        <div id="periodConfirmMsg" class="hint hidden"></div>
+        <div class="card gridwrap">
+          <table id="periodTable">
+            <thead><tr id="periodHeadRow"></tr></thead>
+            <tbody id="periodBody"></tbody>
+          </table>
+        </div>
+        <p class="muted">スタッフ名の横の時間は、この期間の確定シフト合計時間(休憩を除く)です。セルは各日の確定シフトの時間帯です。「シフトを確定」を押すまでスタッフ側には表示されません。</p>
+      </div>
+    </div>
+
+    <!-- シフト編集モーダル -->
+    <div id="shiftModal" class="modal-overlay hidden" style="display:none;">
+      <div class="modal-box">
+        <h3 id="shiftModalTitle">確定シフト</h3>
+        <label>開始時刻</label>
+        <input type="time" id="modalStart" step="900" />
+        <label>終了時刻</label>
+        <input type="time" id="modalEnd" step="900" />
+        <label style="display:flex; align-items:center; gap:6px;">
+          <input type="checkbox" id="modalHasBreak" style="width:auto; margin:0;" onchange="toggleModalBreak()" /> 休憩時間を設定する
+        </label>
+        <div id="modalBreakRow" class="hidden">
+          <div class="row">
+            <div style="flex:1"><label>休憩開始</label><input type="time" id="modalBreakStart" step="900" /></div>
+            <div style="flex:1"><label>休憩終了</label><input type="time" id="modalBreakEnd" step="900" /></div>
+          </div>
+        </div>
+        <label style="margin-top:6px;">ポジション分け(任意)</label>
+        <div id="segList"></div>
+        <button type="button" class="secondary small" onclick="addSegRow()">+ 時間帯を追加</button>
+        <div id="modalError" class="error hidden"></div>
+        <div class="modal-actions">
+          <button class="danger small" id="modalDeleteBtn" onclick="deleteFromModal()">削除</button>
+          <div>
+            <button class="secondary small" onclick="closeModal()">閉じる</button>
+            <button class="small" onclick="saveFromModal()">保存</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ボーナス -->
+    <div id="tab-budget" class="hidden">
+      <div class="navrow">
+        <button class="secondary small" onclick="budgetChangeMonth(-1)">←</button>
+        <div id="budgetMonthLabel" style="font-weight:600; font-size:14px;"></div>
+        <button class="secondary small" onclick="budgetChangeMonth(1)">→</button>
+      </div>
+      <div class="card">
+        <h3>ボーナス(個別)</h3>
+        <p class="muted">表示中の月について、スタッフごとに個別のボーナス額を設定します。</p>
+        <div id="bonusList"></div>
+      </div>
+      <div class="card">
+        <h3>ボーナス分割プラン</h3>
+        <p class="muted">総額を指定した月数で分割して、毎月の「自分の記録」に自動で反映します(端数は最終月にまとめて支給)。</p>
+        <div class="row">
+          <div style="flex:1"><label>スタッフ</label><select id="planStaff"></select></div>
+        </div>
+        <div class="row">
+          <div style="flex:1"><label>総額(円)</label><input id="planTotal" type="number" /></div>
+          <div style="flex:1"><label>開始月</label><input id="planStart" type="month" /></div>
+          <div style="flex:1"><label>分割月数</label><input id="planMonths" type="number" value="1" /></div>
+        </div>
+        <button onclick="addBonusPlan()">追加する</button>
+        <div id="planList" style="margin-top:10px;"></div>
+      </div>
+    </div>
+
+    <!-- 設定 -->
+    <div id="tab-settings" class="hidden">
+      <p class="muted">管理者パスワード・打刻端末パスコードの変更は、従業員管理サイトに移動しました。</p>
+      <div class="card">
+        <h3>シフト種別(ポジション)</h3>
+        <p class="muted">シフトを時間帯ごとに色分けするための種別を登録します(例: ホール・キッチンなど)。</p>
+        <div class="row">
+          <div style="flex:1"><label>ポジション名</label><input id="newPositionName" placeholder="例) ホール" /></div>
+          <div style="flex:0 0 70px"><label>色</label><input id="newPositionColor" type="color" value="#f87171" style="padding:2px; height:36px;" /></div>
+        </div>
+        <button onclick="addPosition()">登録する</button>
+        <div id="positionList" style="margin-top:10px;"></div>
+      </div>
+      <div class="card">
+        <h3>祝日カレンダー</h3>
+        <p class="muted">日本の祝日は、Googleの祝日カレンダーを参照して自動的に「土日祝」の理論シフトが適用されます。ここでは、それとは別に、お店独自の休業日など「祝日ではないが土日祝扱いにしたい日」を追加で登録できます(任意)。</p>
+        <div class="row">
+          <div style="flex:1"><input id="newHolidayDate" type="date" /></div>
+          <button onclick="addHoliday()" style="width:auto;">追加</button>
+        </div>
+        <div id="holidayList" style="margin-top:8px;"></div>
+      </div>
+      <div class="card">
+        <h3>理論シフト(時間別必要人数)</h3>
+        <p class="muted">「平日」「土日祝」は標準のモードです。繁忙期など、独自のモードを追加してシフト管理画面の日別表示から日ごとに切り替えられます。</p>
+        <div class="tabs" id="modeTabs" style="margin-bottom:10px; flex-wrap:wrap;"></div>
+        <div class="row" style="margin-bottom:10px;">
+          <div style="flex:1"><input id="newModeName" placeholder="新しいモード名(例: 繁忙期)" /></div>
+          <button onclick="addStaffingMode()" style="width:auto;">追加</button>
+        </div>
+        <div id="requiredGrid"></div>
+        <div class="row" style="margin-top:10px;">
+          <button onclick="saveRequiredStaffing()">この内容で保存する</button>
+          <button class="danger" id="deleteModeBtn" onclick="deleteCurrentMode()" style="width:auto; display:none;">このモードを削除</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>シフト提出期限の解除</h3>
+        <p class="muted">1〜15日分は前月20日、16日〜月末分は当月5日が提出期限です。期限を過ぎてもスタッフに提出させたい場合、ここで期間ごとに解除できます。</p>
+        <div class="navrow">
+          <button class="secondary small" onclick="deadlineChangeMonth(-1)">←</button>
+          <div id="deadlineMonthLabel" style="font-weight:600; font-size:14px;"></div>
+          <button class="secondary small" onclick="deadlineChangeMonth(1)">→</button>
+        </div>
+        <div id="deadlineCards"></div>
+        <h3 style="margin-top:16px;">日付ごとの解除</h3>
+        <p class="muted">期限を過ぎた日だけ、個別に解除できます(期限前の日にはボタンは出ません)。</p>
+        <div id="dateUnlockList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_URL = "https://script.google.com/macros/s/AKfycbxsZsfXntcB4-0HNzkqGz41TYNEENegI3Penhs7LcmMK8hVaAIUWxxLSCn0RJAEK8wKDw/exec";
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function addDays(dateStr, n) {
+  const d = new Date(dateStr + "T00:00:00");
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function yen(n) {
+  return "¥" + Math.round(Number(n) || 0).toLocaleString("ja-JP");
+}
+const WEEKDAY_JP = ["日", "月", "火", "水", "木", "金", "土"];
+function weekdayOf(dateStr) {
+  return WEEKDAY_JP[new Date(dateStr + "T00:00:00").getDay()];
+}
+function toMin(hhmm) {
+  if (!hhmm) return 0;
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+}
+async function apiCall(url, action, payload) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ action, payload: payload || {} }),
+  });
+  const json = await res.json();
+  if (!json.ok) throw new Error(json.error || "unknown error");
+  return json.data;
+}
+
+let staffList = [];
+let positionList = [];
+let gridDateVal = todayStr();
+
+function init() {
+  document.getElementById("loading").classList.add("hidden");
+  document.getElementById("loginView").classList.remove("hidden");
+}
+init();
+
+async function doAdminLogin() {
+  const pw = document.getElementById("adminPw").value;
+  const errEl = document.getElementById("loginError");
+  errEl.classList.add("hidden");
+  try {
+    const result = await apiCall(API_URL, "adminLogin", { password: pw });
+    if (!result.ok) {
+      errEl.textContent = "パスワードが違います。";
+      errEl.classList.remove("hidden");
+      return;
+    }
+    staffList = await apiCall(API_URL, "getStaffList"); // ログイン後に1回だけ取得し、以後は使い回す
+    positionList = await apiCall(API_URL, "getPositions");
+    await loadRequiredStaffing();
+    await loadHolidays();
+    document.getElementById("loginView").classList.add("hidden");
+    document.getElementById("mainView").classList.remove("hidden");
+    document.getElementById("gridDate").value = gridDateVal;
+    renderGrid(); // 最初に表示されるタブの分だけ読み込む(他タブはクリック時に読み込む)
+  } catch (e) {
+    errEl.textContent = "通信エラー: " + e.message + "(Apps Scriptの公開設定を確認してください)";
+    errEl.classList.remove("hidden");
+  }
+}
+
+async function requestPasswordReset() {
+  const msg = document.getElementById("resetMsg");
+  msg.textContent = "送信中...";
+  msg.classList.remove("hidden");
+  try {
+    const result = await apiCall(API_URL, "sendAdminPasswordReset");
+    if (!result.ok && result.error === "too_frequent") {
+      msg.textContent = "少し前にも送信しています。1分ほど待ってからもう一度お試しください。";
+      return;
+    }
+    msg.textContent = "登録されているメールアドレスに新しいパスワードを送信しました。メールをご確認ください。";
+  } catch (e) {
+    msg.textContent = "送信に失敗しました: " + e.message;
+  }
+}
+
+function logout() {
+  document.getElementById("mainView").classList.add("hidden");
+  document.getElementById("loginView").classList.remove("hidden");
+  document.getElementById("adminPw").value = "";
+}
+
+function switchTab(key) {
+  document.querySelectorAll(".tab[data-tab]").forEach((t) => t.classList.toggle("active", t.dataset.tab === key));
+  ["grid", "budget", "settings"].forEach((k) => {
+    document.getElementById("tab-" + k).classList.toggle("hidden", k !== key);
+  });
+  // タブを開いたときだけ、そのタブに必要なデータを取りに行く(他タブ分は読み込まない)
+  if (key === "grid") {
+    if (gridViewMode === "day") renderGrid();
+    else renderPeriod();
+  }
+  if (key === "budget") renderBudgetTab();
+  if (key === "settings") { renderDeadlines(); renderPositionList(); loadRequiredStaffing(); renderHolidayList(); }
+}
+
+/* ---- シフト管理(横棒グリッド表示) ---- */
+const GRID_START_HOUR = 8; // 1日のシフト枠を8時〜24時に設定
+const GRID_END_HOUR = 24;
+const GRID_HOURS = Array.from({ length: GRID_END_HOUR - GRID_START_HOUR }, (_, i) => GRID_START_HOUR + i);
+const GRID_RANGE_MIN = (GRID_END_HOUR - GRID_START_HOUR) * 60;
+
+function gridChangeDay(n) {
+  gridDateVal = addDays(document.getElementById("gridDate").value || gridDateVal, n);
+  document.getElementById("gridDate").value = gridDateVal;
+  renderGrid();
+}
+function gridToday() {
+  gridDateVal = todayStr();
+  document.getElementById("gridDate").value = gridDateVal;
+  renderGrid();
+}
+
+async function confirmDayShifts() {
+  const date = document.getElementById("gridDate").value || gridDateVal;
+  const msg = document.getElementById("dayConfirmMsg");
+  try {
+    const result = await apiCall(API_URL, "confirmShifts", { dates: [date] });
+    msg.textContent = result.count > 0 ? `${formatDateLabel(date)}のシフト${result.count}件をスタッフに公開しました。` : "この日にはまだ確定シフトがありません。";
+    msg.classList.remove("hidden");
+    await renderGrid();
+  } catch (e) {
+    msg.textContent = "通信エラー: " + e.message;
+    msg.classList.remove("hidden");
+  }
+}
+
+function formatDateLabel(d) {
+  return `${Number(d.slice(5,7))}月${Number(d.slice(8,10))}日`;
+}
+
+function gridClampMin(min) {
+  return Math.max(GRID_START_HOUR * 60, Math.min(GRID_END_HOUR * 60, min));
+}
+function gridPos(start, end) {
+  let s = toMin(start);
+  let e = toMin(end);
+  if (e <= s) e += 24 * 60; // 終了時刻が開始より前(=日をまたぐ)場合は翌日として扱う
+  const left = ((gridClampMin(s) - GRID_START_HOUR * 60) / GRID_RANGE_MIN) * 100;
+  let width = ((gridClampMin(e) - gridClampMin(s)) / GRID_RANGE_MIN) * 100;
+  if (width > 0 && width < 1.5) width = 1.5; // 表示範囲の端に近い短い帯でも見えなくならないよう最低限の幅を確保
+  return { left, width };
+}
+
+// 確定シフト1件分の実働時間(休憩を除く/時間単位)
+function calcHours(a) {
+  const breakMin = (a.breakStart && a.breakEnd) ? Math.max(0, toMin(a.breakEnd) - toMin(a.breakStart)) : 0;
+  return Math.max(0, toMin(a.end) - toMin(a.start) - breakMin) / 60;
+}
+
+let currentDayData = { shifts: [], assigned: [] };
+
+async function renderGrid() {
+  const date = document.getElementById("gridDate").value || gridDateVal;
+  gridDateVal = date;
+
+  // 時間ヘッダー
+  const ghours = document.getElementById("ghours");
+  ghours.innerHTML = GRID_HOURS.map((h) => `<div class="ghour">${h}時</div>`).join("");
+
+  const rows = document.getElementById("gridRows");
+  rows.innerHTML = `<div class="muted" style="padding:16px;">読み込み中...</div>`;
+  try {
+    currentDayData = await apiCall(API_URL, "getDayData", { date }); // その日の希望・確定シフトだけを取得
+  } catch (e) {
+    rows.innerHTML = `<div class="error" style="padding:16px;">読み込みに失敗しました: ${e.message}</div>`;
+    return;
+  }
+  document.getElementById("gridDateWeekday").textContent = `(${weekdayOf(date)}${currentDayData.requiredMode.isHoliday ? "祝" : ""})`;
+  renderStaffingRows(currentDayData.requiredMode, currentDayData.assigned);
+  renderDayModeSelect(date, currentDayData.requiredMode);
+  document.getElementById("dayLaborCost").textContent = "人件費(概算): " + yen(calcLaborCost(currentDayData.assigned));
+  rows.innerHTML = "";
+
+  staffList.forEach((s) => {
+    const req = currentDayData.shifts.find((sh) => sh.staffId === s.id);
+    // 万一同じスタッフ・同じ日に複数件残っていても、一番後ろ(最新)のものを優先して表示する
+    const myAssigned = currentDayData.assigned.filter((a) => a.staffId === s.id);
+    const asg = myAssigned.length ? myAssigned[myAssigned.length - 1] : null;
+    const dayHours = myAssigned.reduce((sum, a) => sum + calcHours(a), 0);
+
+    const row = document.createElement("div");
+    row.className = "growrap";
+
+    const reqBarHtml = (req && !req.isDayOff && req.start && req.end) ? (() => {
+      const p = gridPos(req.start, req.end);
+      return `<div class="greqbar" style="left:${p.left}%; width:${p.width}%">${req.start}-${req.end}${req.memo ? `<div class="memo">${req.memo}</div>` : ""}</div>`;
+    })() : "";
+
+    const asnBarHtml = asg ? (() => {
+      const p = gridPos(asg.start, asg.end);
+      const isPublished = asg.published === true || asg.published === "TRUE" || asg.published === "true";
+      const hasBreak = asg.breakStart && asg.breakEnd;
+      const breakHtml = hasBreak ? (() => {
+        const bp = gridPos(asg.breakStart, asg.breakEnd);
+        return `<div class="gasnbreak" style="left:${bp.left}%; width:${bp.width}%" title="休憩 ${asg.breakStart}〜${asg.breakEnd}"></div>`;
+      })() : "";
+      const clickAttr = `data-assigned-id="${asg.id}" onclick="event.stopPropagation(); openShiftModalById('${s.id}','${s.name.replace(/'/g, "\\'")}','${date}','${asg.id}')" title="${isPublished ? "確定済み" : "未確定(まだスタッフには見えません)"}"`;
+
+      if (asg.segments && asg.segments.length > 0) {
+        const segBars = asg.segments.map((seg) => {
+          const sp = gridPos(seg.start, seg.end);
+          const pos = positionList.find((x) => x.id === seg.positionId);
+          const color = pos ? pos.color : "#cbd5e1";
+          const label = pos ? pos.name : "?";
+          return `<div class="gasnbar${isPublished ? "" : " draft"}" style="left:${sp.left}%; width:${sp.width}%; background:${color}; border-color:${color}; ${isPublished ? "" : "opacity:.55; border-style:dashed;"}" ${clickAttr}>${label} ${seg.start}-${seg.end}</div>`;
+        }).join("");
+        return segBars + breakHtml;
+      }
+      return `<div class="gasnbar${isPublished ? "" : " draft"}" style="left:${p.left}%; width:${p.width}%" ${clickAttr}>${asg.start}-${asg.end}</div>${breakHtml}`;
+    })() : "";
+
+    row.innerHTML = `
+      <div class="gname"><div class="n">${s.name}${dayHours > 0 ? ` <span class="phours">(${dayHours.toFixed(1)}h)</span>` : ""}</div><div class="w">${req ? (req.isDayOff ? "休み希望" : "希望あり") : "希望なし"}</div></div>
+      <div class="gtrack">
+        <div class="glines">${GRID_HOURS.map(() => '<div class="gline"></div>').join("")}</div>
+        <div class="gasn">${asnBarHtml}</div>
+        <div class="greq">${reqBarHtml}</div>
+      </div>
+    `;
+    rows.appendChild(row);
+    attachTrackDrag(row.querySelector(".gtrack"), s.id, s.name, date);
+  });
+
+  if (staffList.length === 0) {
+    rows.innerHTML = `<div class="muted" style="padding:16px;">「スタッフ管理」からスタッフを登録してください</div>`;
+  }
+}
+
+/* ---- 2週間・1ヶ月表示 ---- */
+let gridViewMode = "day"; // day | 2week | month
+let periodAnchor = todayStr();
+
+function switchGridView(mode) {
+  gridViewMode = mode;
+  document.querySelectorAll('.tabs .tab[data-view]').forEach((t) => t.classList.toggle("active", t.dataset.view === mode));
+  document.getElementById("dayView").classList.toggle("hidden", mode !== "day");
+  document.getElementById("periodView").classList.toggle("hidden", mode === "day");
+  if (mode === "day") {
+    renderGrid();
+  } else {
+    renderPeriod();
+  }
+}
+
+function pad2(n) { return String(n).padStart(2, "0"); }
+
+// 1〜15日、16日〜月末で区切った期間の日付一覧を返す
+function halfPeriodDates(anchorDate) {
+  const d = new Date(anchorDate + "T00:00:00");
+  const y = d.getFullYear(), m = d.getMonth() + 1, day = d.getDate();
+  if (day <= 15) {
+    return Array.from({ length: 15 }, (_, i) => `${y}-${pad2(m)}-${pad2(i + 1)}`);
+  }
+  const last = new Date(y, m, 0).getDate();
+  return Array.from({ length: last - 15 }, (_, i) => `${y}-${pad2(m)}-${pad2(16 + i)}`);
+}
+
+// 半月区切りで前/次の期間の基準日を返す(dir: -1で前、1で次)
+function shiftHalfPeriod(anchorDate, dir) {
+  const d = new Date(anchorDate + "T00:00:00");
+  const y = d.getFullYear(), m = d.getMonth() + 1, day = d.getDate();
+  const isFirstHalf = day <= 15;
+  if (dir > 0) {
+    if (isFirstHalf) return `${y}-${pad2(m)}-16`;
+    const nd = new Date(y, m, 1); // 翌月1日(mはJSの0始まりに対して+1されているため、そのままnew Dateへ渡すと翌月になる)
+    return `${nd.getFullYear()}-${pad2(nd.getMonth() + 1)}-01`;
+  }
+  if (!isFirstHalf) return `${y}-${pad2(m)}-01`;
+  const pd = new Date(y, m - 2, 16); // 前月16日
+  return `${pd.getFullYear()}-${pad2(pd.getMonth() + 1)}-16`;
+}
+
+function periodDates() {
+  if (gridViewMode === "2week") {
+    return halfPeriodDates(periodAnchor);
+  }
+  // month
+  const d = new Date(periodAnchor + "T00:00:00");
+  const y = d.getFullYear(), m = d.getMonth() + 1;
+  const last = new Date(y, m, 0).getDate();
+  return Array.from({ length: last }, (_, i) => `${y}-${pad2(m)}-${pad2(i + 1)}`);
+}
+
+function periodChange(n) {
+  if (gridViewMode === "2week") {
+    periodAnchor = shiftHalfPeriod(periodAnchor, n);
+  } else {
+    const d = new Date(periodAnchor + "T00:00:00");
+    d.setMonth(d.getMonth() + n);
+    periodAnchor = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-01`;
+  }
+  renderPeriod();
+}
+
+function periodToday() {
+  periodAnchor = todayStr();
+  renderPeriod();
+}
+
+async function confirmPeriodShifts() {
+  const dates = periodDates();
+  const msg = document.getElementById("periodConfirmMsg");
+  try {
+    const result = await apiCall(API_URL, "confirmShifts", { dates });
+    msg.textContent = result.count > 0 ? `この期間の確定シフト${result.count}件をスタッフに公開しました。` : "この期間にはまだ確定シフトがありません。";
+    msg.classList.remove("hidden");
+    await renderPeriod();
+  } catch (e) {
+    msg.textContent = "通信エラー: " + e.message;
+    msg.classList.remove("hidden");
+  }
+}
+
+async function renderPeriod() {
+  const dates = periodDates();
+  let label;
+  if (gridViewMode === "2week") {
+    const y = Number(dates[0].slice(0, 4));
+    const m = Number(dates[0].slice(5, 7));
+    const isFirstHalf = Number(dates[0].slice(8, 10)) === 1;
+    label = `${y}年${m}月${isFirstHalf ? "前半(1〜15日)" : "後半(16〜" + dates[dates.length - 1].slice(8,10) + "日)"}`;
+  } else {
+    label = `${dates[0].slice(0,7)}`;
+  }
+  document.getElementById("periodLabel").textContent = label;
+
+  const body = document.getElementById("periodBody");
+  body.innerHTML = `<tr><td colspan="${dates.length+1}" class="muted" style="padding:12px;">読み込み中...</td></tr>`;
+
+  let periodData, holidaysInRange;
+  try {
+    [periodData, holidaysInRange] = await Promise.all([
+      apiCall(API_URL, "getPeriodData", { startDate: dates[0], endDate: dates[dates.length-1] }),
+      apiCall(API_URL, "getHolidaysInRange", { startDate: dates[0], endDate: dates[dates.length-1] }),
+    ]);
+  } catch (e) {
+    body.innerHTML = `<tr><td colspan="${dates.length+1}" class="error" style="padding:12px;">読み込みに失敗しました: ${e.message}</td></tr>`;
+    return;
+  }
+  const holidaySet = new Set(holidaysInRange);
+
+  const headRow = document.getElementById("periodHeadRow");
+  headRow.innerHTML = `<th>スタッフ</th>` + dates.map((d) => {
+    const day = Number(d.slice(8, 10));
+    const wd = weekdayOf(d);
+    return `<th>${day}(${wd}${holidaySet.has(d) ? "祝" : ""})</th>`;
+  }).join("");
+
+  document.getElementById("periodLaborCost").textContent = "人件費(概算): " + yen(calcLaborCost(periodData.assigned));
+
+  body.innerHTML = "";
+  staffList.forEach((s) => {
+    const mine = periodData.assigned.filter((a) => a.staffId === s.id);
+    const totalHours = mine.reduce((sum, a) => sum + calcHours(a), 0);
+    const byDate = {};
+    mine.forEach((a) => { byDate[a.date] = a; }); // 同日重複が残っていても最後の1件を優先
+    const tr = document.createElement("tr");
+    const nameCell = `<td><div class="pname">${s.name}</div><div class="phours">${totalHours.toFixed(1)}時間</div></td>`;
+    const cells = dates.map((d) => {
+      const a = byDate[d];
+      if (!a) return `<td class="pcell"></td>`;
+      const isPublished = a.published === true || a.published === "TRUE" || a.published === "true";
+      const statusTitle = isPublished ? "確定済み" : "未確定";
+      if (a.segments && a.segments.length > 0) {
+        const colors = a.segments.map((seg) => {
+          const pos = positionList.find((x) => x.id === seg.positionId);
+          return pos ? pos.color : "#cbd5e1";
+        });
+        const stepPct = 100 / colors.length;
+        const gradient = colors.map((c, i) => `${c} ${(i*stepPct).toFixed(0)}%, ${c} ${((i+1)*stepPct).toFixed(0)}%`).join(", ");
+        return `<td class="pcell on${isPublished ? "" : " draft"}" style="background:linear-gradient(90deg, ${gradient});" title="${statusTitle}">${a.start}-${a.end}</td>`;
+      }
+      return `<td class="pcell on${isPublished ? "" : " draft"}" title="${statusTitle}">${a.start}-${a.end}</td>`;
+    }).join("");
+    tr.innerHTML = nameCell + cells;
+    body.appendChild(tr);
+  });
+  if (staffList.length === 0) {
+    body.innerHTML = `<tr><td colspan="${dates.length+1}" class="muted" style="padding:12px;">「スタッフ管理」からスタッフを登録してください</td></tr>`;
+  }
+}
+
+// 帯の空いている場所をクリックしたときだけ「新規追加」を開く(既存の帯自体のクリックは gasnbar 側の stopPropagation で処理)
+// 帯をタップ&ドラッグして時間を描くと、そのまま確定シフトとして自動保存する。
+// ただの(動かさない)タップの場合は、これまで通り詳細入力用のモーダルを開く。
+let dragState = null;
+
+function pxToTimeMin(clientX, rect) {
+  const pct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+  const totalMin = GRID_START_HOUR * 60 + pct * GRID_RANGE_MIN;
+  return Math.round(totalMin / 30) * 30; // 30分刻みにスナップ
+}
+function minToTimeStr(min) {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+function updateDragPreview() {
+  if (!dragState) return;
+  const s = Math.min(dragState.startMin, dragState.currentMin);
+  const e = Math.max(dragState.startMin, dragState.currentMin);
+  const left = ((gridClampMin(s) - GRID_START_HOUR * 60) / GRID_RANGE_MIN) * 100;
+  const width = Math.max(0.5, ((gridClampMin(e) - gridClampMin(s)) / GRID_RANGE_MIN) * 100);
+  dragState.previewEl.style.left = left + "%";
+  dragState.previewEl.style.width = width + "%";
+  dragState.previewEl.textContent = minToTimeStr(s) + "-" + minToTimeStr(e);
+}
+
+function attachTrackDrag(trackEl, staffId, staffName, date) {
+  trackEl.addEventListener("pointerdown", (e) => {
+    if (e.target.closest(".gasnbar")) return; // 既存の帯の上はドラッグ開始しない(帯自体のクリックで編集)
+    const rect = trackEl.getBoundingClientRect();
+    const startMin = pxToTimeMin(e.clientX, rect);
+    const preview = document.createElement("div");
+    preview.className = "gdragpreview";
+    trackEl.querySelector(".gasn").appendChild(preview);
+    dragState = { trackEl, staffId, staffName, date, startMin, currentMin: startMin, moved: false, rect, previewEl: preview };
+    updateDragPreview();
+    trackEl.setPointerCapture(e.pointerId);
+  });
+
+  trackEl.addEventListener("pointermove", (e) => {
+    if (!dragState || dragState.trackEl !== trackEl) return;
+    const min = pxToTimeMin(e.clientX, dragState.rect);
+    if (min !== dragState.startMin) dragState.moved = true;
+    dragState.currentMin = min;
+    updateDragPreview();
+  });
+
+  trackEl.addEventListener("pointerup", async (e) => {
+    if (!dragState || dragState.trackEl !== trackEl) return;
+    const ds = dragState;
+    dragState = null;
+    if (ds.previewEl) ds.previewEl.remove();
+
+    if (!ds.moved) {
+      // 動かさずタップしただけ:従来通りモーダルで新規作成
+      openShiftModal(ds.staffId, ds.staffName, ds.date, null);
+      return;
+    }
+
+    let s = Math.min(ds.startMin, ds.currentMin);
+    let en = Math.max(ds.startMin, ds.currentMin);
+    if (en - s < 30) en = s + 30; // 最低30分は確保
+    const start = minToTimeStr(s);
+    const end = minToTimeStr(en);
+    try {
+      await apiCall(API_URL, "saveAssigned", { staffId: ds.staffId, date: ds.date, start, end, breakStart: "", breakEnd: "" });
+      await renderGrid();
+    } catch (err) {
+      alert("保存に失敗しました: " + err.message);
+    }
+  });
+}
+
+function openShiftModalById(staffId, staffName, date, assignedId) {
+  const asg = currentDayData.assigned.find((a) => String(a.id) === String(assignedId));
+  openShiftModal(staffId, staffName, date, asg || null);
+}
+
+let modalCtx = null; // { staffId, staffName, date, assignedId }
+
+function openShiftModal(staffId, staffName, date, assigned) {
+  modalCtx = { staffId, staffName, date, assignedId: assigned ? assigned.id : null };
+  document.getElementById("shiftModalTitle").textContent = staffName + "のシフト(確定)";
+  document.getElementById("modalStart").value = assigned ? assigned.start : "10:00";
+  document.getElementById("modalEnd").value = assigned ? assigned.end : "18:00";
+  const hasBreak = !!(assigned && assigned.breakStart && assigned.breakEnd);
+  document.getElementById("modalHasBreak").checked = hasBreak;
+  document.getElementById("modalBreakStart").value = assigned && assigned.breakStart ? assigned.breakStart : "";
+  document.getElementById("modalBreakEnd").value = assigned && assigned.breakEnd ? assigned.breakEnd : "";
+  document.getElementById("modalBreakRow").classList.toggle("hidden", !hasBreak);
+  document.getElementById("modalDeleteBtn").classList.toggle("hidden", !assigned);
+  document.getElementById("modalError").classList.add("hidden");
+  renderSegList((assigned && assigned.segments) || []);
+  document.getElementById("shiftModal").style.display = "flex";
+}
+
+function closeModal() {
+  document.getElementById("shiftModal").style.display = "none";
+  modalCtx = null;
+}
+
+function toggleModalBreak() {
+  document.getElementById("modalBreakRow").classList.toggle("hidden", !document.getElementById("modalHasBreak").checked);
+}
+
+/* ---- ポジション分け(セグメント)の編集 ---- */
+function positionOptionsHtml(selectedId) {
+  return positionList.map((p) => `<option value="${p.id}" ${p.id === selectedId ? "selected" : ""}>${p.name}</option>`).join("");
+}
+
+function renderSegList(segments) {
+  const el = document.getElementById("segList");
+  el.innerHTML = "";
+  if (positionList.length === 0) {
+    el.innerHTML = `<p class="muted">先に「設定」タブでポジションを登録してください。</p>`;
+    return;
+  }
+  segments.forEach((seg) => addSegRow(seg));
+}
+
+function addSegRow(seg) {
+  if (positionList.length === 0) return;
+  const el = document.getElementById("segList");
+  if (el.querySelector(".muted")) el.innerHTML = "";
+  const row = document.createElement("div");
+  row.className = "segrow";
+  row.innerHTML = `
+    <input type="time" class="seg-start" step="900" value="${seg ? seg.start : ""}">
+    <span>〜</span>
+    <input type="time" class="seg-end" step="900" value="${seg ? seg.end : ""}">
+    <select class="seg-position">${positionOptionsHtml(seg ? seg.positionId : null)}</select>
+    <button type="button" class="danger small" onclick="this.parentElement.remove()">×</button>
+  `;
+  el.appendChild(row);
+}
+
+function collectSegments() {
+  return Array.from(document.querySelectorAll("#segList .segrow")).map((row) => ({
+    start: row.querySelector(".seg-start").value,
+    end: row.querySelector(".seg-end").value,
+    positionId: row.querySelector(".seg-position").value,
+  }));
+}
+
+async function saveFromModal() {
+  if (!modalCtx) { closeModal(); return; }
+  const start = document.getElementById("modalStart").value;
+  const end = document.getElementById("modalEnd").value;
+  const hasBreak = document.getElementById("modalHasBreak").checked;
+  const breakStart = hasBreak ? document.getElementById("modalBreakStart").value : "";
+  const breakEnd = hasBreak ? document.getElementById("modalBreakEnd").value : "";
+  const err = document.getElementById("modalError");
+  err.classList.add("hidden");
+  if (!start || !end || toMin(start) >= toMin(end)) {
+    err.textContent = "終了時刻は開始時刻より後にしてください。";
+    err.classList.remove("hidden");
+    return;
+  }
+  if (hasBreak && (!breakStart || !breakEnd || toMin(breakStart) >= toMin(breakEnd))) {
+    err.textContent = "休憩時間を正しく入力してください。";
+    err.classList.remove("hidden");
+    return;
+  }
+  const segments = collectSegments();
+  for (const seg of segments) {
+    if (!seg.start || !seg.end || toMin(seg.start) >= toMin(seg.end)) {
+      err.textContent = "ポジション分けの時間帯を正しく入力してください。";
+      err.classList.remove("hidden");
+      return;
+    }
+  }
+  try {
+    await apiCall(API_URL, "saveAssigned", {
+      id: modalCtx.assignedId || undefined,
+      staffId: modalCtx.staffId,
+      date: modalCtx.date,
+      start, end, breakStart, breakEnd, segments,
+    });
+    closeModal();
+    await renderGrid();
+  } catch (e) {
+    err.textContent = "通信エラー: " + e.message;
+    err.classList.remove("hidden");
+  }
+}
+
+async function deleteFromModal() {
+  if (!modalCtx) { closeModal(); return; }
+  const err = document.getElementById("modalError");
+  try {
+    if (modalCtx.assignedId) {
+      await apiCall(API_URL, "deleteAssigned", { id: modalCtx.assignedId });
+    }
+    closeModal();
+    await renderGrid();
+  } catch (e) {
+    err.textContent = "通信エラー: " + e.message;
+    err.classList.remove("hidden");
+  }
+}
+
+/* ---- 設定 ---- */
+/* ---- 祝日カレンダー ---- */
+let holidayList = [];
+
+async function loadHolidays() {
+  try {
+    holidayList = await apiCall(API_URL, "getHolidays");
+  } catch (e) {
+    holidayList = [];
+  }
+  renderHolidayList();
+}
+
+function renderHolidayList() {
+  const el = document.getElementById("holidayList");
+  if (holidayList.length === 0) {
+    el.innerHTML = `<p class="muted">まだ登録されていません。</p>`;
+    return;
+  }
+  el.innerHTML = holidayList.map((d) => `
+    <div class="positionitem">
+      <div class="pname">${d}</div>
+      <button class="danger small" onclick="deleteHoliday('${d}')">削除</button>
+    </div>
+  `).join("");
+}
+
+async function addHoliday() {
+  const date = document.getElementById("newHolidayDate").value;
+  if (!date) { alert("日付を選んでください"); return; }
+  await apiCall(API_URL, "addHoliday", { date });
+  document.getElementById("newHolidayDate").value = "";
+  await loadHolidays();
+  if (gridViewMode === "day") renderGrid();
+}
+
+async function deleteHoliday(date) {
+  await apiCall(API_URL, "deleteHoliday", { date });
+  await loadHolidays();
+  if (gridViewMode === "day") renderGrid();
+}
+
+/* ---- 理論シフト(時間別必要人数、複数モード対応) ---- */
+let staffingModesCache = []; // [{id, name, hours, builtin}]
+let currentEditModeId = "weekday";
+
+async function loadRequiredStaffing() {
+  try {
+    staffingModesCache = await apiCall(API_URL, "getStaffingModes");
+  } catch (e) {
+    staffingModesCache = [];
+  }
+  if (!staffingModesCache.find((m) => m.id === currentEditModeId)) {
+    currentEditModeId = staffingModesCache[0] ? staffingModesCache[0].id : "weekday";
+  }
+  renderModeTabs();
+  renderRequiredGrid();
+}
+
+function renderModeTabs() {
+  const el = document.getElementById("modeTabs");
+  el.innerHTML = staffingModesCache.map((m) => `
+    <div class="tab ${m.id === currentEditModeId ? "active" : ""}" onclick="switchEditMode('${m.id}')">${m.name}</div>
+  `).join("");
+}
+
+function switchEditMode(modeId) {
+  currentEditModeId = modeId;
+  renderModeTabs();
+  renderRequiredGrid();
+}
+
+function renderRequiredGrid() {
+  const mode = staffingModesCache.find((m) => m.id === currentEditModeId);
+  const current = mode ? mode.hours : {};
+  const el = document.getElementById("requiredGrid");
+  el.innerHTML = `<div class="reqgrid">` + GRID_HOURS.map((h) => `
+    <div class="reqcell">
+      <label>${h}時</label>
+      <input type="number" min="0" class="req-hour" data-hour="${h}" value="${current[h] !== undefined ? current[h] : 0}">
+    </div>
+  `).join("") + `</div>`;
+  document.getElementById("deleteModeBtn").style.display = (mode && !mode.builtin) ? "inline-block" : "none";
+}
+
+async function saveRequiredStaffing() {
+  const map = {};
+  document.querySelectorAll(".req-hour").forEach((inp) => {
+    map[inp.dataset.hour] = Number(inp.value) || 0;
+  });
+  await apiCall(API_URL, "updateStaffingModeHours", { id: currentEditModeId, hours: map });
+  const mode = staffingModesCache.find((m) => m.id === currentEditModeId);
+  if (mode) mode.hours = map;
+  alert("保存しました");
+  if (gridViewMode === "day") renderGrid();
+}
+
+async function addStaffingMode() {
+  const name = document.getElementById("newModeName").value.trim();
+  if (!name) { alert("モード名を入力してください"); return; }
+  const mode = await apiCall(API_URL, "addStaffingMode", { name });
+  document.getElementById("newModeName").value = "";
+  staffingModesCache.push({ id: mode.id, name: mode.name, hours: {}, builtin: false });
+  currentEditModeId = mode.id;
+  renderModeTabs();
+  renderRequiredGrid();
+}
+
+async function deleteCurrentMode() {
+  if (!confirm("このモードを削除しますか?(このモードを使っている日付は自動判定に戻ります)")) return;
+  const result = await apiCall(API_URL, "deleteStaffingMode", { id: currentEditModeId });
+  if (!result.ok) { alert("削除できませんでした"); return; }
+  staffingModesCache = staffingModesCache.filter((m) => m.id !== currentEditModeId);
+  currentEditModeId = "weekday";
+  renderModeTabs();
+  renderRequiredGrid();
+}
+
+// その日の各時間帯の実際の人数を、確定シフトの開始〜終了から集計する
+function computeHourlyActualCounts(assignedList) {
+  const counts = {};
+  GRID_HOURS.forEach((h) => (counts[h] = 0));
+  assignedList.forEach((a) => {
+    let s = toMin(a.start);
+    let e = toMin(a.end);
+    if (e <= s) e += 24 * 60;
+    GRID_HOURS.forEach((h) => {
+      const hStart = h * 60, hEnd = (h + 1) * 60;
+      if (s < hEnd && e > hStart) counts[h]++;
+    });
+  });
+  return counts;
+}
+
+// getDayDataが返す requiredMode(その日に実際に適用されているモード)を使って表示する
+function renderStaffingRows(requiredMode, assignedList) {
+  const required = (requiredMode && requiredMode.hours) || {};
+  const actual = computeHourlyActualCounts(assignedList);
+
+  document.getElementById("gcountrow").innerHTML = GRID_HOURS.map((h) => `<div class="ghour" style="font-weight:700; color:#334155;">${actual[h]}</div>`).join("");
+
+  document.getElementById("gstatusrow").innerHTML = GRID_HOURS.map((h) => {
+    const req = required[h];
+    let cls = "none";
+    let title = "必要人数が未設定です";
+    if (req !== undefined) {
+      if (actual[h] === req) { cls = "match"; title = `必要人数ちょうど(${actual[h]}/${req}人)`; }
+      else if (actual[h] < req) { cls = "under"; title = `不足(${actual[h]}/${req}人)`; }
+      else { cls = "over"; title = `過剰(${actual[h]}/${req}人)`; }
+    }
+    return `<div class="gstatuscell ${cls}" title="${h}時: ${title}"></div>`;
+  }).join("");
+}
+
+// 日別画面のモード選択プルダウンを、その日の実際の適用状況に合わせて表示
+function renderDayModeSelect(date, requiredMode) {
+  const sel = document.getElementById("dayModeSelect");
+  sel.innerHTML = staffingModesCache.map((m) => `<option value="${m.id}" ${m.id === requiredMode.modeId ? "selected" : ""}>${m.name}${!requiredMode.isOverride && m.id === requiredMode.modeId ? "(自動判定)" : ""}</option>`).join("")
+    + `<option value="" ${!requiredMode.isOverride ? "" : ""}>― 自動判定に戻す ―</option>`;
+  sel.value = requiredMode.modeId;
+  document.getElementById("holidayBadge").style.display = requiredMode.isHoliday ? "inline-block" : "none";
+}
+
+async function onDayModeChange() {
+  const date = document.getElementById("gridDate").value || gridDateVal;
+  const modeId = document.getElementById("dayModeSelect").value;
+  await apiCall(API_URL, "setDateMode", { date, modeId: modeId || "" });
+  await renderGrid();
+}
+
+// スタッフ一覧の時給から、確定シフトの人件費(概算)を計算する
+function calcLaborCost(assignedList) {
+  let total = 0;
+  assignedList.forEach((a) => {
+    const staff = staffList.find((s) => s.id === a.staffId);
+    if (!staff) return;
+    total += calcHours(a) * (staff.hourlyWage || 0);
+  });
+  return total;
+}
+
+/* ---- シフト種別(ポジション)管理 ---- */
+
+async function renderPositionList() {
+  const el = document.getElementById("positionList");
+  el.innerHTML = "";
+  positionList.forEach((p) => {
+    const div = document.createElement("div");
+    div.className = "positionitem";
+    div.innerHTML = `
+      <div class="swatch" style="background:${p.color}"></div>
+      <div class="pname">${p.name}</div>
+      <button class="danger small" onclick="deletePosition('${p.id}')">削除</button>
+    `;
+    el.appendChild(div);
+  });
+  if (positionList.length === 0) {
+    el.innerHTML = `<p class="muted">まだポジションが登録されていません。</p>`;
+  }
+}
+
+async function addPosition() {
+  const name = document.getElementById("newPositionName").value.trim();
+  const color = document.getElementById("newPositionColor").value;
+  if (!name) { alert("ポジション名を入力してください"); return; }
+  await apiCall(API_URL, "addPosition", { name, color });
+  document.getElementById("newPositionName").value = "";
+  positionList = await apiCall(API_URL, "getPositions");
+  renderPositionList();
+}
+
+async function deletePosition(id) {
+  if (!confirm("このポジションを削除しますか?(既存のシフトに設定されている分は色が消えます)")) return;
+  await apiCall(API_URL, "deletePosition", { id });
+  positionList = await apiCall(API_URL, "getPositions");
+  renderPositionList();
+}
+
+/* ---- シフト提出期限の解除 ---- */
+let deadlineYm = (() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() + 1 }; })();
+
+function deadlineChangeMonth(n) {
+  const total = deadlineYm.y * 12 + (deadlineYm.m - 1) + n;
+  deadlineYm = { y: Math.floor(total / 12), m: (total % 12) + 1 };
+  renderDeadlines();
+}
+
+function deadlineForPeriod(year, month, half) {
+  // half: 'first' → 前月20日 / 'second' → 当月5日
+  if (half === "first") return new Date(year, month - 2, 20);
+  return new Date(year, month - 1, 5);
+}
+
+async function renderDeadlines() {
+  document.getElementById("deadlineMonthLabel").textContent = `${deadlineYm.y}年${deadlineYm.m}月`;
+  const container = document.getElementById("deadlineCards");
+  container.innerHTML = `<p class="muted">読み込み中...</p>`;
+  let settings;
+  try {
+    settings = await apiCall(API_URL, "getSettings");
+  } catch (e) {
+    container.innerHTML = `<p class="error">読み込みに失敗しました: ${e.message}</p>`;
+    return;
+  }
+  const lastDay = new Date(deadlineYm.y, deadlineYm.m, 0).getDate();
+  const periods = [
+    { key: `${deadlineYm.y}-${String(deadlineYm.m).padStart(2,"0")}-first`, label: `${deadlineYm.m}月 1〜15日分`, deadline: deadlineForPeriod(deadlineYm.y, deadlineYm.m, "first") },
+    { key: `${deadlineYm.y}-${String(deadlineYm.m).padStart(2,"0")}-second`, label: `${deadlineYm.m}月 16〜${lastDay}日分`, deadline: deadlineForPeriod(deadlineYm.y, deadlineYm.m, "second") },
+  ];
+  container.innerHTML = "";
+  periods.forEach((p) => {
+    const unlocked = settings["unlockPeriod_" + p.key] === "true" || settings["unlockPeriod_" + p.key] === true;
+    const deadlineStr = `${p.deadline.getFullYear()}年${p.deadline.getMonth()+1}月${p.deadline.getDate()}日`;
+    const now = new Date();
+    const passed = now > p.deadline;
+    const div = document.createElement("div");
+    div.className = "deadlinecard";
+    div.innerHTML = `
+      <div class="row">
+        <div>
+          <div class="dtitle">${p.label}</div>
+          <div class="ddesc">提出期限: ${deadlineStr}${unlocked ? "(解除中・常に提出可能)" : passed ? "(期限を過ぎています)" : "(受付中)"}</div>
+        </div>
+        <button class="${unlocked ? "danger" : "secondary"} small" onclick="toggleDeadlineUnlock('${p.key}', ${!unlocked})">${unlocked ? "解除を取り消す" : "提出期限を解除する"}</button>
+      </div>
+    `;
+    container.appendChild(div);
+  });
+
+  await renderDateUnlocks();
+}
+
+// "YYYY-MM-DD" → "YYYY-MM-first"/"YYYY-MM-second"(Code_Staff.gsのperiodKeyForDateと同じロジック)
+function periodKeyForDateJs(dateStr) {
+  const y = dateStr.slice(0, 4), m = dateStr.slice(5, 7), day = Number(dateStr.slice(8, 10));
+  return `${y}-${m}-${day <= 15 ? "first" : "second"}`;
+}
+function deadlineForDateJs(dateStr) {
+  const periodKey = periodKeyForDateJs(dateStr);
+  const parts = periodKey.split("-");
+  return deadlineForPeriod(Number(parts[0]), Number(parts[1]), parts[2]);
+}
+
+async function renderDateUnlocks() {
+  const list = document.getElementById("dateUnlockList");
+  const lastDay = new Date(deadlineYm.y, deadlineYm.m, 0).getDate();
+  const startDate = `${deadlineYm.y}-${String(deadlineYm.m).padStart(2,"0")}-01`;
+  const endDate = `${deadlineYm.y}-${String(deadlineYm.m).padStart(2,"0")}-${String(lastDay).padStart(2,"0")}`;
+  let unlockedDates = [];
+  try {
+    unlockedDates = await apiCall(API_URL, "getUnlockedDatesInRange", { startDate, endDate });
+  } catch (e) {
+    list.innerHTML = `<p class="muted">読み込みに失敗しました</p>`;
+    return;
+  }
+  const now = new Date();
+  const rows = [];
+  for (let day = 1; day <= lastDay; day++) {
+    const date = `${deadlineYm.y}-${String(deadlineYm.m).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
+    const deadline = deadlineForDateJs(date);
+    const passed = now > deadline;
+    if (!passed) continue; // 期限前の日にはボタンを出さない
+    const unlocked = unlockedDates.indexOf(date) !== -1;
+    rows.push(`
+      <div class="row" style="padding:4px 0;">
+        <div style="font-size:13px;">${date}</div>
+        <button class="${unlocked ? "danger" : "secondary"} small" onclick="toggleDateUnlock('${date}')">${unlocked ? "🔓 受付延長中" : "🔒 締切済み"}</button>
+      </div>
+    `);
+  }
+  list.innerHTML = rows.length ? rows.join("") : `<p class="muted">この月には期限を過ぎた日がありません</p>`;
+}
+
+async function toggleDateUnlock(date) {
+  await apiCall(API_URL, "toggleUnlockedDate", { date });
+  await renderDateUnlocks();
+}
+
+async function toggleDeadlineUnlock(periodKey, unlock) {
+  await apiCall(API_URL, "setSetting", { key: "unlockPeriod_" + periodKey, value: unlock ? "true" : "false" });
+  await renderDeadlines();
+}
+
+/* ==== ボーナス(指示書 追加分) ==== */
+
+let budgetYm = (() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() + 1 }; })();
+
+function budgetChangeMonth(n) {
+  const total = budgetYm.y * 12 + (budgetYm.m - 1) + n;
+  budgetYm = { y: Math.floor(total / 12), m: (total % 12) + 1 };
+  renderBudgetTab();
+}
+
+async function renderBudgetTab() {
+  document.getElementById("budgetMonthLabel").textContent = `${budgetYm.y}年${budgetYm.m}月`;
+  renderBonusStaffUI();
+  renderBonusPlans();
+}
+
+async function renderBonusStaffUI() {
+  const ym = `${budgetYm.y}-${String(budgetYm.m).padStart(2,"0")}`;
+  const bonuses = await apiCall(API_URL, "getBonusesForMonth", { month: ym });
+  const sel = document.getElementById("planStaff");
+  sel.innerHTML = staffList.map((s) => `<option value="${s.id}">${s.name}</option>`).join("");
+  document.getElementById("bonusList").innerHTML = staffList.map((s) => `
+    <div class="row" style="padding:5px 0;">
+      <div style="flex:1; font-size:13px;">${s.name}</div>
+      <input type="number" style="width:120px; margin:0;" id="bonusInput_${s.id}" value="${bonuses[s.id] || 0}" />
+      <button class="secondary small" style="width:auto;" onclick="saveBonus('${s.id}')">保存</button>
+    </div>
+  `).join("");
+}
+
+async function saveBonus(staffId) {
+  const ym = `${budgetYm.y}-${String(budgetYm.m).padStart(2,"0")}`;
+  const amount = Number(document.getElementById("bonusInput_" + staffId).value) || 0;
+  await apiCall(API_URL, "setBonus", { month: ym, staffId, amount });
+  alert("保存しました");
+}
+
+async function renderBonusPlans() {
+  const plans = await apiCall(API_URL, "getBonusPlans");
+  const nameOf = (id) => (staffList.find((s) => s.id === id) || {}).name || "?";
+  document.getElementById("planList").innerHTML = plans.map((p) => `
+    <div class="row" style="padding:5px 0; font-size:13px;">
+      <div>${nameOf(p.staffId)}: ${yen(p.total)}を${p.months}か月で分割(${p.startMonth}開始)</div>
+      <button class="danger small" style="width:auto;" onclick="deleteBonusPlan('${p.id}')">削除</button>
+    </div>
+  `).join("") || `<p class="muted">プランはありません</p>`;
+}
+
+async function addBonusPlan() {
+  const staffId = document.getElementById("planStaff").value;
+  const total = Number(document.getElementById("planTotal").value) || 0;
+  const startMonth = document.getElementById("planStart").value;
+  const months = Number(document.getElementById("planMonths").value) || 1;
+  if (!staffId || !total || !startMonth) { alert("スタッフ・総額・開始月を入力してください"); return; }
+  await apiCall(API_URL, "addBonusPlan", { staffId, total, startMonth, months });
+  document.getElementById("planTotal").value = "";
+  await renderBonusPlans();
+}
+
+async function deleteBonusPlan(id) {
+  if (!confirm("このプランを削除しますか?")) return;
+  await apiCall(API_URL, "deleteBonusPlan", { id });
+  await renderBonusPlans();
+}
+</script>
+</body>
+</html>
