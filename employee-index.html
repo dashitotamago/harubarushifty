@@ -3,69 +3,22 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Shifly - 従業員管理</title>
-<style>
-  * { box-sizing: border-box; }
-  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif; background:#f8fafc; color:#0f172a; }
-  .wrap { max-width: 720px; margin: 0 auto; padding: 20px; }
-  h2 { font-size:16px; margin: 0 0 14px; }
-  h3 { font-size:14px; margin: 0 0 10px; }
-  label { display:block; font-size:12px; color:#64748b; margin-bottom:4px; }
-  input { width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; font-size:13px; font-family:inherit; margin-bottom:10px; }
-  button { background:#0d9488; color:#fff; border:none; border-radius:8px; padding:9px 14px; font-size:13px; font-weight:600; cursor:pointer; }
-  button.secondary { background:#fff; color:#334155; border:1px solid #cbd5e1; }
-  button.danger { background:#fef2f2; color:#e11d48; }
-  button.small { padding:5px 9px; font-size:12px; }
-  .card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:16px; margin-bottom:16px; }
-  .row { display:flex; justify-content:space-between; align-items:center; gap:10px; }
-  .top { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
-  .logout { font-size:12px; color:#94a3b8; background:none; border:none; cursor:pointer; }
-  table { width:100%; border-collapse:collapse; font-size:13px; }
-  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid #f1f5f9; }
-  th { color:#94a3b8; font-size:11px; text-transform:uppercase; }
-  .hidden { display:none; }
-  .error { color:#e11d48; font-size:12px; margin: -6px 0 10px; }
-  .muted { color:#94a3b8; font-size:12px; }
-  #loading { text-align:center; color:#94a3b8; padding:60px 0; font-size:13px; }
-  .badge { font-size:11px; padding:2px 7px; border-radius:99px; }
-  .badge.ok { background:#f0fdfa; color:#0d9488; }
-  .badge.no { background:#f1f5f9; color:#94a3b8; }
-  .tabs { display:flex; gap:6px; margin-bottom:16px; flex-wrap:wrap; }
-  .tab { padding:7px 12px; border-radius:8px; font-size:13px; cursor:pointer; background:#fff; border:1px solid #e2e8f0; color:#64748b; }
-  .tab.active { background:#0f172a; color:#fff; border-color:#0f172a; }
-  .navrow { display:flex; align-items:center; gap:8px; margin-bottom:14px; }
-</style>
+<title>Shifly - 従業員管理 従業員管理</title>
+<link rel="preconnect" href="https://script.google.com" />
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin />
+<link rel="stylesheet" href="employee.css" />
 </head>
 <body>
 <div class="wrap">
   <div id="loading">読み込み中...</div>
-
-  <div id="loginView" class="hidden" style="max-width:360px; margin:60px auto;">
-    <h2>👥 従業員管理ログイン</h2>
-    <label>管理者パスワード</label>
-    <input id="adminPw" type="password" />
-    <div class="muted" style="margin-bottom:10px;">シフト管理・給与計算などと共通の管理者パスワードです</div>
-    <div id="loginError" class="error hidden"></div>
-    <button onclick="doLogin()">ログイン</button>
-    <div style="text-align:center; margin-top:10px;">
-      <a onclick="requestPasswordReset()" style="font-size:12px; color:#0d9488; cursor:pointer;">パスワードを忘れた場合</a>
-    </div>
-    <div id="resetMsg" class="muted hidden" style="margin-top:10px; text-align:center;"></div>
-  </div>
-
+  <div id="loginView" class="hidden"></div>
   <div id="mainView" class="hidden">
     <div class="top">
       <h2 style="margin:0">従業員管理</h2>
       <button class="logout" onclick="logout()">ログアウト</button>
     </div>
+    <div class="tabs" id="nav"></div>
 
-    <div class="tabs">
-      <div class="tab active" data-tab="staff" onclick="switchTab('staff')">従業員管理</div>
-      <div class="tab" data-tab="evaluation" onclick="switchTab('evaluation')">勤務評価度</div>
-      <div class="tab" data-tab="settings" onclick="switchTab('settings')">設定</div>
-    </div>
-
-    <!-- 従業員管理 -->
     <div id="tab-staff">
       <div class="card">
         <h3>従業員を登録</h3>
@@ -110,355 +63,30 @@
         <p class="muted">ここで登録・編集した従業員情報を、打刻・シフト提出・シフト管理・給与確認の他4サイトが読み込んで使います。「雇用保険」は自分の記録(シフト提出サイト)の雇用保険料計算に使う簡易設定で、給与確認サイトの「社会保険」とは別のものです。</p>
       </div>
     </div>
-
-    <!-- 勤務評価度 -->
-    <div id="tab-evaluation" class="hidden">
-      <div class="navrow" style="justify-content:space-between;">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <button class="secondary small" onclick="evalChangeMonth(-1)">←</button>
-          <div id="evalMonthLabel" style="font-weight:600; font-size:14px;"></div>
-          <button class="secondary small" onclick="evalChangeMonth(1)">→</button>
-        </div>
-        <div>
-          <button class="secondary small" id="evalBtn1" onclick="setEvalPeriod(1)">月次</button>
-          <button class="secondary small" id="evalBtn3" onclick="setEvalPeriod(3)">3ヶ月</button>
-          <button class="secondary small" id="evalBtn6" onclick="setEvalPeriod(6)">半年</button>
-        </div>
-      </div>
-      <div class="card">
-        <table>
-          <thead>
-            <tr>
-              <th>スタッフ</th><th>希望シフトイン回数</th><th>シフトイン時間</th>
-              <th>遅刻回数</th><th>乖離率</th>
-            </tr>
-          </thead>
-          <tbody id="evalBody"></tbody>
-        </table>
-      </div>
-      <p class="muted">
-        希望シフトイン回数=希望提出日と確定シフト日を合わせた(重複なし)日数。
-        遅刻回数=確定シフト開始時刻より出勤打刻が1分以上遅い回数。
-        乖離率=(実績時間−予定時間)÷予定時間×100(プラスは働きすぎ、マイナスは早退・欠勤傾向)。
-      </p>
-    </div>
-
-    <!-- 設定 -->
-    <div id="tab-settings" class="hidden">
-      <div class="card">
-        <h3>管理者パスワード変更</h3>
-        <p class="muted">シフト管理・給与確認・従業員管理、共通のパスワードです。</p>
-        <label>新しいパスワード</label>
-        <input id="newAdminPw" type="password" />
-        <button onclick="changeAdminPw()">変更する</button>
-        <div id="adminPwMsg" class="muted hidden" style="margin-top:8px;"></div>
-      </div>
-      <div class="card">
-        <h3>打刻端末パスコード</h3>
-        <p class="muted">店舗のiPadなど、打刻を許可する端末にだけこのパスコードを伝えてください。</p>
-        <label>パスコード</label>
-        <input id="newPasscode" />
-        <button onclick="changePasscode()">変更する</button>
-        <div id="passcodeMsg" class="muted hidden" style="margin-top:8px;"></div>
-      </div>
-      <div class="card">
-        <h3>出勤写真のLINE自動送信</h3>
-        <p class="muted">出勤打刻の写真を、指定したLINEグループへ自動で送信します。事前にLINE公式アカウント側の準備が必要です(詳しい手順は別途ご案内します)。</p>
-        <label>チャネルアクセストークン</label>
-        <input id="lineToken" placeholder="LINE Developersで発行したトークン" />
-        <label>グループID</label>
-        <input id="lineGroupId" placeholder="Cから始まる文字列" />
-        <button onclick="saveLineSettings()">保存する</button>
-        <button class="secondary" onclick="testLineSend()" style="margin-top:8px;">テスト送信する</button>
-        <div id="lineLastError" class="muted hidden" style="margin-top:10px; padding:8px; background:#fef2f2; border-radius:8px; color:#e11d48; word-break:break-all;"></div>
-        <div id="lineMsg" class="muted hidden" style="margin-top:8px; word-break:break-all;"></div>
-      </div>
-      <div class="card">
-        <h3>雇用保険料率・遅刻猶予</h3>
-        <p class="muted">「自分の記録」(シフト提出サイト)で使う簡易設定です。既定値:雇用保険料率0.5%、遅刻猶予1分(1分を超えて遅れたら遅刻とみなす)。</p>
-        <div class="row">
-          <div style="flex:1"><label>雇用保険料率(%)</label><input id="insRateInput" type="number" step="0.01" /></div>
-          <div style="flex:1"><label>遅刻猶予(分)</label><input id="lateGraceInput" type="number" /></div>
-        </div>
-        <button onclick="saveExtraSettings()">保存する</button>
-        <div id="extraSettingsMsg" class="muted hidden" style="margin-top:8px;"></div>
-      </div>
-    </div>
   </div>
 </div>
-
+<script src="employee-core.js"></script>
 <script>
-const API_URL = "https://script.google.com/macros/s/AKfycbwBEe2coGzTV5eWC_z3dYmZppC7J34NKMb-TqkjzT9ZdqliNUHj2wY-SfaSw1ktsGYZ/exec";
-
-async function apiCall(action, payload) {
-  const res = await fetch(API_URL, {
-    method: "POST",
-    headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify({ action, payload: payload || {} }),
-  });
-  const json = await res.json();
-  if (!json.ok) throw new Error(json.error || "unknown error");
-  return json.data;
-}
-function yen(n) {
-  return "¥" + Math.round(Number(n) || 0).toLocaleString("ja-JP");
-}
-
-let staffList = [];
-let evalYm = (() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() + 1 }; })();
-let evalPeriod = 1; // 1 | 3 | 6
-
-function init() {
-  document.getElementById("loading").classList.add("hidden");
-  document.getElementById("loginView").classList.remove("hidden");
-}
-init();
-
-async function doLogin() {
-  const pw = document.getElementById("adminPw").value;
-  const errEl = document.getElementById("loginError");
-  errEl.classList.add("hidden");
-  try {
-    const result = await apiCall("adminLogin", { password: pw });
-    if (!result.ok) {
-      errEl.textContent = "パスワードが違います。";
-      errEl.classList.remove("hidden");
-      return;
-    }
-    document.getElementById("loginView").classList.add("hidden");
-    document.getElementById("mainView").classList.remove("hidden");
-    await renderStaff();
-  } catch (e) {
-    errEl.textContent = "通信エラー: " + e.message;
-    errEl.classList.remove("hidden");
-  }
-}
-
-async function requestPasswordReset() {
-  const msg = document.getElementById("resetMsg");
-  msg.textContent = "送信中...";
-  msg.classList.remove("hidden");
-  try {
-    const result = await apiCall("sendAdminPasswordReset");
-    if (!result.ok && result.error === "too_frequent") {
-      msg.textContent = "少し前にも送信しています。1分ほど待ってからもう一度お試しください。";
-      return;
-    }
-    msg.textContent = "登録されているメールアドレスに新しいパスワードを送信しました。メールをご確認ください。";
-  } catch (e) {
-    msg.textContent = "送信に失敗しました: " + e.message;
-  }
-}
-
-function logout() {
-  document.getElementById("mainView").classList.add("hidden");
-  document.getElementById("loginView").classList.remove("hidden");
-  document.getElementById("adminPw").value = "";
-}
-
-function switchTab(key) {
-  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === key));
-  ["staff", "evaluation", "settings"].forEach((k) => {
-    document.getElementById("tab-" + k).classList.toggle("hidden", k !== key);
-  });
-  if (key === "staff") renderStaff();
-  if (key === "evaluation") renderEvaluation();
-  if (key === "settings") { loadLineSettings(); loadExtraSettings(); }
-}
-
-/* ---- 設定(管理者パスワード・打刻パスコード) ---- */
-async function changeAdminPw() {
-  const pw = document.getElementById("newAdminPw").value;
-  const msg = document.getElementById("adminPwMsg");
-  msg.style.color = "";
-  if (pw.length < 4) { msg.textContent = "4文字以上で設定してください"; msg.classList.remove("hidden"); return; }
-  try {
-    const result = await apiCall("setAdminPassword", { password: pw });
-    document.getElementById("newAdminPw").value = "";
-    if (result.verified) {
-      msg.style.color = "#0d9488";
-      msg.textContent = "✅ 変更を確認しました。次回ログインから新しいパスワードをお使いください。";
-    } else {
-      msg.style.color = "#e11d48";
-      msg.textContent = "⚠️ 保存を試みましたが、反映の確認が取れませんでした。もう一度お試しいただくか、時間をおいて再度確認してください。";
-    }
-    msg.classList.remove("hidden");
-  } catch (e) {
-    msg.style.color = "#e11d48";
-    msg.textContent = "変更に失敗しました: " + e.message;
-    msg.classList.remove("hidden");
-  }
-}
-
-async function changePasscode() {
-  const code = document.getElementById("newPasscode").value.trim();
-  const msg = document.getElementById("passcodeMsg");
-  msg.style.color = "";
-  if (code.length < 4) { msg.textContent = "4文字以上で設定してください"; msg.classList.remove("hidden"); return; }
-  try {
-    const result = await apiCall("setSetting", { key: "punchPasscode", value: code });
-    document.getElementById("newPasscode").value = "";
-    if (result.verified) {
-      msg.style.color = "#0d9488";
-      msg.textContent = "✅ 変更を確認しました。";
-    } else {
-      msg.style.color = "#e11d48";
-      msg.textContent = "⚠️ 保存を試みましたが、反映の確認が取れませんでした。もう一度お試しください。";
-    }
-    msg.classList.remove("hidden");
-  } catch (e) {
-    msg.style.color = "#e11d48";
-    msg.textContent = "変更に失敗しました: " + e.message;
-    msg.classList.remove("hidden");
-  }
-}
-
-/* ---- LINE通知設定 ---- */
-async function loadLineSettings() {
-  try {
-    const s = await apiCall("getLineSettingsForEdit");
-    document.getElementById("lineToken").value = s.token || "";
-    document.getElementById("lineGroupId").value = s.groupId || "";
-    const errEl = document.getElementById("lineLastError");
-    if (s.lastLineError) {
-      errEl.textContent = "⚠️ 直近の打刻時、LINE送信でこのエラーが発生していました: " + s.lastLineError;
-      errEl.classList.remove("hidden");
-    } else {
-      errEl.classList.add("hidden");
-    }
-  } catch (e) {
-    // 読み込み失敗時は空欄のままにしておく
-  }
-}
-
-async function saveLineSettings() {
-  const token = document.getElementById("lineToken").value.trim();
-  const groupId = document.getElementById("lineGroupId").value.trim();
-  const msg = document.getElementById("lineMsg");
-  msg.style.color = "";
-  try {
-    const r1 = await apiCall("setSetting", { key: "lineChannelAccessToken", value: token });
-    const r2 = await apiCall("setSetting", { key: "lineGroupId", value: groupId });
-    if (r1.verified && r2.verified) {
-      msg.style.color = "#0d9488";
-      msg.textContent = "✅ 保存を確認しました。";
-    } else {
-      msg.style.color = "#e11d48";
-      msg.textContent = "⚠️ 保存を試みましたが、反映の確認が取れませんでした。もう一度お試しください。";
-    }
-  } catch (e) {
-    msg.style.color = "#e11d48";
-    msg.textContent = "保存に失敗しました: " + e.message;
-  }
-  msg.classList.remove("hidden");
-}
-
-async function testLineSend() {
-  const msg = document.getElementById("lineMsg");
-  msg.style.color = "";
-  msg.textContent = "送信中...";
-  msg.classList.remove("hidden");
-  try {
-    const result = await apiCall("testLineSend");
-    if (result.ok) {
-      msg.style.color = "#0d9488";
-      msg.textContent = "✅ 送信に成功しました(ステータス " + result.statusCode + ")。LINEグループを確認してください。";
-    } else {
-      msg.style.color = "#e11d48";
-      msg.textContent = "❌ 送信に失敗しました(ステータス " + result.statusCode + "): " + result.body;
-    }
-  } catch (e) {
-    msg.style.color = "#e11d48";
-    msg.textContent = "テスト送信に失敗しました: " + e.message;
-  }
-}
-
-/* ---- 雇用保険料率・遅刻猶予 ---- */
-async function loadExtraSettings() {
-  try {
-    const s = await apiCall("getExtraSettings");
-    document.getElementById("insRateInput").value = s.insRate;
-    document.getElementById("lateGraceInput").value = s.lateGraceMin;
-  } catch (e) { /* 読み込み失敗時は空欄のまま */ }
-}
-
-async function saveExtraSettings() {
-  const insRate = document.getElementById("insRateInput").value;
-  const lateGraceMin = document.getElementById("lateGraceInput").value;
-  const msg = document.getElementById("extraSettingsMsg");
-  msg.style.color = "";
-  try {
-    const r1 = await apiCall("setSetting", { key: "insRate", value: insRate });
-    const r2 = await apiCall("setSetting", { key: "lateGraceMin", value: lateGraceMin });
-    if (r1.verified && r2.verified) {
-      msg.style.color = "#0d9488";
-      msg.textContent = "✅ 保存を確認しました。";
-    } else {
-      msg.style.color = "#e11d48";
-      msg.textContent = "⚠️ 保存を試みましたが、反映の確認が取れませんでした。もう一度お試しください。";
-    }
-  } catch (e) {
-    msg.style.color = "#e11d48";
-    msg.textContent = "保存に失敗しました: " + e.message;
-  }
-  msg.classList.remove("hidden");
-}
-
-/* ---- 給与計算(サーバー側であらかじめ集計済みのデータだけを受け取る) ---- */
-/* ---- 勤務評価度 ---- */
-function evalChangeMonth(n) {
-  const total = evalYm.y * 12 + (evalYm.m - 1) + n;
-  evalYm = { y: Math.floor(total / 12), m: (total % 12) + 1 };
-  renderEvaluation();
-}
-
-function setEvalPeriod(p) {
-  evalPeriod = p;
-  renderEvaluation();
-}
-
-function evalRateColor(rate, scheduledHours) {
-  if (scheduledHours === 0) return "#94a3b8";
-  const abs = Math.abs(rate);
-  if (abs <= 10) return "#059669";
-  if (abs <= 25) return "#d97706";
-  return "#e11d48";
-}
-
-async function renderEvaluation() {
-  ["1", "3", "6"].forEach((p) => document.getElementById("evalBtn" + p).style.background = (Number(p) === evalPeriod ? "#0f172a" : "#fff"));
-  ["1", "3", "6"].forEach((p) => document.getElementById("evalBtn" + p).style.color = (Number(p) === evalPeriod ? "#fff" : "#334155"));
-  const periodLabel = evalPeriod === 1 ? `${evalYm.y}年${evalYm.m}月` : `過去${evalPeriod}ヶ月(〜${evalYm.y}年${evalYm.m}月)`;
-  document.getElementById("evalMonthLabel").textContent = periodLabel;
-
-  const body = document.getElementById("evalBody");
-  body.innerHTML = `<tr><td colspan="5" class="muted">集計中...</td></tr>`;
-  const rows = await apiCall("getEvaluationSummary", { year: evalYm.y, month: evalYm.m, monthsBack: evalPeriod });
-  body.innerHTML = "";
-  rows.forEach((r) => {
-    const tr = document.createElement("tr");
-    const rateText = (r.scheduledHours === 0 && r.actualHours === 0) ? "―" : `${r.deviationRate > 0 ? "+" : ""}${r.deviationRate.toFixed(1)}%`;
-    tr.innerHTML = `
-      <td>${r.name}</td>
-      <td>${r.shiftInDays}回</td>
-      <td>${r.shiftInHours.toFixed(1)}時間</td>
-      <td style="color:${r.lateCount > 0 ? '#e11d48' : '#94a3b8'}; font-weight:${r.lateCount > 0 ? '700' : '400'}">${r.lateCount}回</td>
-      <td style="color:${evalRateColor(r.deviationRate, r.scheduledHours)}; font-weight:700">${rateText}</td>
-    `;
-    body.appendChild(tr);
-  });
-}
-
-async function renderStaff() {
+window.PAGE_KEY = "staff";
+async function renderStaff(mode) {
   passwordListCache = null; // 一覧を読み込み直すたびに、パスワード表示も常に最新を取得し直す
   const body = document.getElementById("staffBody");
-  body.innerHTML = `<tr><td colspan="7" class="muted">読み込み中...</td></tr>`;
+  const cached = mode === "initial" ? SS.get("shifly_e_staff") : null; // 前回の内容を先に表示し、裏で最新に更新
+  if (cached) { staffList = cached; paintStaff(); }
+  else body.innerHTML = `<tr><td colspan="7" class="muted">読み込み中...</td></tr>`;
   try {
     staffList = await apiCall("getStaffList");
+    SS.set("shifly_e_staff", staffList);
   } catch (e) {
+    if (cached) return;
     body.innerHTML = `<tr><td colspan="7" class="error">読み込みに失敗しました: ${e.message}</td></tr>`;
     return;
   }
+  paintStaff();
+}
+
+function paintStaff() {
+  const body = document.getElementById("staffBody");
   body.innerHTML = "";
   staffList.forEach((s) => {
     const isSalaried = s.employmentType === "salaried";
@@ -576,6 +204,9 @@ async function deleteStaff(id) {
   await apiCall("deleteStaff", { id });
   await renderStaff();
 }
+
+function onAdminReady() { renderStaff("initial"); }
+bootAdmin();
 </script>
 </body>
 </html>
