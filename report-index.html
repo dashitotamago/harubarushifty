@@ -6,6 +6,9 @@
 <title>定時報告作成</title>
 <link rel="preconnect" href="https://script.google.com" />
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin />
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
+<!-- レジ(mobile-order)の接続設定。レジ側の config.js をそのまま読み込みます -->
+<script src="https://dashitotamago.github.io/mobile-order/config.js"></script>
 <style>
   * { box-sizing: border-box; }
   body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif; background:#faf6ef; color:#3a3226; }
@@ -42,6 +45,11 @@
   .statgrid .s .v { font-size:22px; font-weight:700; }
   h3 { font-size:15px; margin:0 0 10px; display:flex; align-items:center; gap:6px; }
   .datehead { text-align:center; color:#a89e8c; font-size:13px; margin-bottom:4px; }
+  .regbox { background:#f3ede0; border-radius:12px; padding:12px; margin-bottom:14px; }
+  .regbox .st { font-size:12.5px; line-height:1.6; color:#6b604e; margin-bottom:8px; }
+  .regbox .st.ok { color:#2f6f4f; }
+  .regbox .st.err { color:#c0392b; }
+  .regbox input { margin-bottom:8px; }
   .datebox { text-align:center; font-size:20px; font-weight:700; padding:12px; background:#f3ede0; border-radius:12px; margin-bottom:16px; }
 </style>
 </head>
@@ -58,6 +66,16 @@
   <div class="card">
     <h3>📝 報告内容の入力</h3>
     <div class="hint" id="carryHint"></div>
+
+    <div class="regbox">
+      <div class="st" id="regStatus">🔗 レジに接続中...</div>
+      <div id="regLogin" style="display:none;">
+        <input id="regEmail" type="email" autocomplete="username" placeholder="レジのスタッフ用メールアドレス" />
+        <input id="regPass" type="password" autocomplete="current-password" placeholder="パスワード" />
+        <button class="dark" style="width:100%;" onclick="regLoginDo()">レジにログイン</button>
+      </div>
+      <button id="regBtn" class="secondary" style="width:100%; display:none;" onclick="regAutoFill(true)">🔄 レジから売上・提供オーバー・欠品を自動入力</button>
+    </div>
 
     <label>売上(税抜・円)</label>
     <input id="sales" type="number" inputmode="numeric" oninput="onInputChange()" />
@@ -164,6 +182,107 @@ function init() {
 }
 init();
 
+/* ---- レジ連携(レジ mobile-order の会計データから自動入力) ---- */
+const REG_FB_URL = "https://dashitotamago.github.io/mobile-order/fb.js?v=1203c"; // レジ本体と同じ版を読み込む(キャッシュも共有)
+const OVER_MIN = 15; // 「提供オーバー」とみなす分数(注文→提供済み)。レジ締めの目標(フード10分・ドリンク5分)とは別に、この報告は15分で数えます
+let regFb = null;
+let regUser = null;
+let entrySaved = false;
+let regToken = 0;
+
+function regStatus(msg, kind) {
+  const el = document.getElementById("regStatus");
+  el.textContent = msg;
+  el.className = "st" + (kind ? " " + kind : "");
+}
+
+async function regInit() {
+  try {
+    regFb = await import(REG_FB_URL);
+    regFb.watchStaff((u) => {
+      regUser = u;
+      document.getElementById("regLogin").style.display = u ? "none" : "block";
+      document.getElementById("regBtn").style.display = u ? "block" : "none";
+      if (!u) { regStatus("🔗 レジのスタッフアカウントでログインすると、売上などを自動入力できます(一度ログインすれば、この端末では次回から不要です)。"); return; }
+      regStatus("🔗 レジに接続しました。");
+      if (!entrySaved) regAutoFill(false);
+    });
+  } catch (e) {
+    regStatus("⚠️ レジに接続できませんでした(手入力はそのまま使えます)。", "err");
+  }
+}
+
+async function regLoginDo() {
+  const email = document.getElementById("regEmail").value;
+  const pass = document.getElementById("regPass").value;
+  regStatus("ログイン中...");
+  const r = await regFb.login(email, pass);
+  if (!r.ok) regStatus(r.code === "login" ? "⚠️ メールアドレスかパスワードが違います。" : "⚠️ ログインできませんでした(" + r.code + ")。", "err");
+}
+
+// 営業日の開始時刻(レジの設定 DAY_START_HOUR と同じ。未設定なら朝4時)
+function regDayStart(date) {
+  const h = Number((window.MO_CONFIG || {}).DAY_START_HOUR ?? 4) || 0;
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(y, m - 1, d, Math.min(Math.max(h, 0), 12)).getTime();
+}
+
+async function regFetch(date, timing) {
+  const ds = regDayStart(date);
+  const de = ds + 864e5;
+  let to = de;
+  if (timing !== "close") {
+    const [y, m, d] = date.split("-").map(Number);
+    to = Math.min(new Date(y, m - 1, d, Number(timing.split(":")[0]), Number(timing.split(":")[1])).getTime(), de);
+  }
+  to = Math.min(to, Date.now()); // これから先の時刻までは数えない
+  const [lines, menu] = await Promise.all([regFb.getLines(ds - 864e5, de), regFb.getMenu().catch(() => [])]);
+  // レジ締めと同じ数え方: 期間内に「会計済」になった明細。売上は税抜(price×数量。席料も含む)
+  const paid = lines.filter((l) => l.paid && l.payId && (l.paidAt || 0) >= ds && (l.paidAt || 0) < to);
+  const sales = paid.reduce((a, l) => a + l.price * l.qty, 0);
+  const payCount = new Set(paid.map((l) => l.payId)).size;
+  const minfo = new Map(menu.map((m) => [String(m.id), m]));
+  let over = 0;
+  paid.filter((l) => !l.seat).forEach((l) => {
+    const mm = minfo.get(String(l.id));
+    if (mm && mm.noTime) return; // 「提供時間の計測から外す」商品は除く
+    if (l.servedAt && l.at) {
+      const mins = (l.servedAt - l.at) / 60000;
+      if (mins >= 0 && mins < 600 && mins > OVER_MIN) over += l.qty;
+    }
+  });
+  // 欠品(売切)は「今」の状態なので、今日の報告のときだけ入れる
+  const today = new Date(Date.now() - (Number((window.MO_CONFIG || {}).DAY_START_HOUR ?? 4) || 0) * 3600e3);
+  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const soldout = date === todayKey ? menu.filter((m) => m.sold && !m.hidden).map((m) => m.name).join("、") : "";
+  return { sales, over, payCount, soldout, to };
+}
+
+async function regAutoFill(force) {
+  if (!regFb || !regUser) return;
+  const token = ++regToken;
+  const date = document.getElementById("date").value || todayStr();
+  const timing = selectedTiming;
+  regStatus("🔗 レジから取得中...");
+  try {
+    const r = await regFetch(date, timing);
+    if (token !== regToken) return; // 日付や時間帯が切り替わっていたら捨てる
+    document.getElementById("sales").value = r.sales;
+    document.getElementById("over").value = r.over;
+    const missingEl = document.getElementById("missing");
+    if (r.soldout && (force || !missingEl.value.trim())) missingEl.value = r.soldout;
+    const t = new Date(r.to);
+    regStatus(`✅ レジから自動入力しました(${t.getHours()}:${String(t.getMinutes()).padStart(2, "0")}時点・会計${r.payCount}件・税抜売上 ${yen(r.sales)}・${OVER_MIN}分オーバー${r.over}件)。内容を確認して保存してください。`, "ok");
+    onInputChange();
+  } catch (e) {
+    if (token !== regToken) return;
+    const c = (regFb.err && regFb.err(e)) || "";
+    regStatus(c === "permission" ? "⚠️ レジのデータを読む権限がありません。スタッフアカウントでログインしてください。" : "⚠️ レジから取得できませんでした(" + (c || e.message) + ")。手入力もできます。", "err");
+  }
+}
+
+regInit();
+
 document.getElementById("date").addEventListener("change", loadForTiming);
 
 async function loadSettings() {
@@ -268,8 +387,10 @@ async function loadForTiming() {
       applyEntry({ sales: "", overCount: 0, serviceCount: 0, callCount: 0, missingItems: "", adjustments: [] });
     }
   }
+  entrySaved = !!entry;
   await refreshShiftLabor();
   generateText();
+  if (!entry) regAutoFill(false); // 未保存の時間帯は、レジから自動入力する
 }
 
 function applyEntry(entry) {
