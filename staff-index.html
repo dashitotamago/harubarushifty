@@ -73,12 +73,19 @@ async function refreshAll(mode) {
     const n = daysInMonth(ym.y, ym.m);
     const startDate = `${ym.y}-${String(ym.m).padStart(2, "0")}-01`;
     const endDate = `${ym.y}-${String(ym.m).padStart(2, "0")}-${String(n).padStart(2, "0")}`;
-    // 1回のAPI呼び出しで、自分のシフト履歴と月間集計を両方まとめて取得(通信回数を減らして軽量化)
-    const [data, status, unlockedDates] = await Promise.all([
-      apiCall(API_URL, "getStaffPageData", { staffId: loggedInStaff.id, year: ym.y, month: ym.m }),
-      apiCall(API_URL, "getSubmissionStatus", { year: ym.y, month: ym.m }),
-      apiCall(API_URL, "getUnlockedDatesInRange", { startDate, endDate }),
-    ]);
+    // 1回の通信で全部まとめて取得(Apps Script側を更新していない場合は、従来の3回取得に自動で切り替え)
+    let data, status, unlockedDates;
+    try {
+      const r = await apiCall(API_URL, "getSubmitPageData", { staffId: loggedInStaff.id, year: ym.y, month: ym.m });
+      data = r; status = r.status; unlockedDates = r.unlockedDates;
+    } catch (err) {
+      if (!String(err.message).startsWith("unknown action")) throw err;
+      [data, status, unlockedDates] = await Promise.all([
+        apiCall(API_URL, "getStaffPageData", { staffId: loggedInStaff.id, year: ym.y, month: ym.m }),
+        apiCall(API_URL, "getSubmissionStatus", { year: ym.y, month: ym.m }),
+        apiCall(API_URL, "getUnlockedDatesInRange", { startDate, endDate }),
+      ]);
+    }
     myShifts = data.myShifts;
     monthCounts = data.monthCounts;
     submissionStatus = status;
@@ -106,15 +113,24 @@ function renderDeadlineBanner() {
   el.innerHTML = `<div class="deadlinewarn">⚠️ ${closed.join("・")}は提出期限を過ぎているため、編集できません。管理者に期限の解除を依頼してください。</div>`;
 }
 
-function timeOptionsHtml(selectedValue) {
-  let html = `<option value="">--:--</option>`;
-  for (let h = 0; h < 24; h++) {
-    for (let m = 0; m < 60; m += 30) {
-      const v = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-      html += `<option value="${v}" ${v === selectedValue ? "selected" : ""}>${v}</option>`;
-    }
+// 選べる時間は8:00〜24:00(30分刻み)。一度だけ作って使い回す
+const TIME_OPTIONS = (() => {
+  const list = [];
+  for (let h = 8; h < 24; h++) {
+    list.push(`${String(h).padStart(2, "0")}:00`);
+    list.push(`${String(h).padStart(2, "0")}:30`);
   }
-  return html;
+  list.push("24:00");
+  return list;
+})();
+const TIME_OPTIONS_HTML = `<option value="">--:--</option>` + TIME_OPTIONS.map((v) => `<option value="${v}">${v}</option>`).join("");
+function timeOptionsHtml(selectedValue) {
+  if (!selectedValue) return TIME_OPTIONS_HTML;
+  if (TIME_OPTIONS.indexOf(selectedValue) === -1) {
+    // 範囲外の過去データも、選択状態として表示できるよう先頭に追加する
+    return `<option value="">--:--</option><option value="${selectedValue}" selected>${selectedValue}</option>` + TIME_OPTIONS_HTML.slice(`<option value="">--:--</option>`.length);
+  }
+  return TIME_OPTIONS_HTML.replace(`<option value="${selectedValue}">`, `<option value="${selectedValue}" selected>`);
 }
 
 function isDateLocked(date) {
