@@ -4,6 +4,8 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Shifly - 給与確認</title>
+<link rel="preconnect" href="https://script.google.com" />
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin />
 <style>
   * { box-sizing: border-box; }
   body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif; background:#f8fafc; color:#0f172a; }
@@ -194,7 +196,22 @@ let payrollRows = [];
 
 function init() {
   document.getElementById("loading").classList.add("hidden");
+  let loggedIn = false;
+  try { loggedIn = !!sessionStorage.getItem("shifly_admin_session"); } catch (e) {} // 管理サイトでログイン済みなら再入力不要
+  if (loggedIn) { enterPayroll(); return; }
   document.getElementById("loginView").classList.remove("hidden");
+}
+async function enterPayroll() {
+  try {
+    staffList = await apiCall("getStaffList");
+    document.getElementById("loginView").classList.add("hidden");
+    document.getElementById("mainView").classList.remove("hidden");
+    populateStaffSelects();
+    await renderPayroll();
+  } catch (e) {
+    try { sessionStorage.removeItem("shifly_admin_session"); } catch (e2) {}
+    document.getElementById("loginView").classList.remove("hidden");
+  }
 }
 init();
 
@@ -209,11 +226,8 @@ async function doLogin() {
       errEl.classList.remove("hidden");
       return;
     }
-    staffList = await apiCall("getStaffList");
-    document.getElementById("loginView").classList.add("hidden");
-    document.getElementById("mainView").classList.remove("hidden");
-    populateStaffSelects();
-    await renderPayroll();
+    try { sessionStorage.setItem("shifly_admin_session", "1"); } catch (e) {}
+    await enterPayroll();
   } catch (e) {
     errEl.textContent = "通信エラー: " + e.message;
     errEl.classList.remove("hidden");
@@ -321,9 +335,8 @@ async function requestPasswordReset() {
 }
 
 function logout() {
-  document.getElementById("mainView").classList.add("hidden");
-  document.getElementById("loginView").classList.remove("hidden");
-  document.getElementById("adminPw").value = "";
+  try { sessionStorage.clear(); } catch (e) {}
+  location.reload();
 }
 
 function changeMonth(n) {
