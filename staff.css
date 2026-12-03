@@ -1,0 +1,103 @@
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif; background:#f8fafc; color:#0f172a; padding-bottom:70px; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 14px; }
+  a.back { font-size:12px; color:#94a3b8; text-decoration:none; }
+  h2 { font-size:16px; margin: 12px 0 16px; display:flex; align-items:center; gap:8px; }
+  label { display:block; font-size:12px; color:#64748b; margin-bottom:4px; }
+  input, select { width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:9px 10px; font-size:14px; margin-bottom:12px; font-family:inherit; }
+  button { background:#0d9488; color:#fff; border:none; border-radius:8px; padding:10px 16px; font-size:14px; font-weight:600; cursor:pointer; width:100%; }
+  button.secondary { background:#fff; color:#334155; border:1px solid #cbd5e1; }
+  .error { color:#e11d48; font-size:12px; margin: -6px 0 12px; }
+  .hint { background:#f0fdfa; color:#0f766e; font-size:12px; padding:8px 10px; border-radius:8px; margin-bottom:12px; }
+  .top { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  .top .name { font-weight:700; font-size:15px; }
+  .logout { font-size:12px; color:#94a3b8; background:none; border:none; width:auto; cursor:pointer; }
+  .statgrid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px; }
+  .statbox { background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:8px 10px; }
+  .statbox .l { font-size:10px; color:#94a3b8; }
+  .statbox .v { font-size:14px; font-weight:700; }
+  .monthnav { display:flex; align-items:center; justify-content:center; gap:10px; margin-bottom:10px; }
+  .monthnav button { width:auto; background:none; color:#334155; border:1px solid #cbd5e1; padding:4px 10px; }
+  .monthnav .label { font-weight:600; font-size:14px; }
+  .toolrow { display:flex; justify-content:space-between; margin-bottom:14px; font-size:12px; }
+  .toolrow a { color:#0d9488; cursor:pointer; text-decoration:none; }
+  .toolrow a.danger { color:#94a3b8; }
+  .card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:14px; margin-bottom:10px; }
+  .card .row { display:flex; justify-content:space-between; align-items:center; padding:5px 0; font-size:13px; }
+  .card .row b { font-size:14px; }
+  .cardtop { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+  .datelabel { font-size:13px; font-weight:700; }
+  .datelabel.sun { color:#e11d48; } .datelabel.sat { color:#0284c7; }
+  .del { color:#e11d48; background:none; border:none; width:auto; font-size:12px; cursor:pointer; }
+  .timerow { display:flex; align-items:center; gap:8px; border:1px solid #e2e8f0; border-radius:8px; padding:6px 8px; margin-bottom:8px; }
+  .timerow input[type=time] { border:none; margin:0; padding:2px; flex:1; }
+  .dayoffbox { display:flex; justify-content:space-between; align-items:center; background:#f1f5f9; border-radius:8px; padding:8px 10px; margin-bottom:8px; font-size:13px; color:#64748b; }
+  .dayoffbox a { color:#0d9488; font-size:12px; cursor:pointer; }
+  .togglelink { font-size:11px; color:#94a3b8; cursor:pointer; margin-bottom:8px; display:inline-block; }
+  .memoinput { background:#f8fafc; font-size:12px; margin-bottom:8px; }
+  .countbar { display:flex; justify-content:space-between; background:#f8fafc; border-radius:8px; padding:6px 10px; font-size:11px; color:#64748b; }
+  .bottombar { position:fixed; bottom:0; left:0; right:0; background:rgba(255,255,255,.97); border-top:1px solid #e2e8f0; padding:10px 20px; display:flex; justify-content:space-between; align-items:center; }
+  .bottombar .days { font-size:12px; color:#64748b; }
+  .bottombar button { width:auto; padding:9px 20px; }
+  .hidden { display:none; }
+  #loading { text-align:center; color:#94a3b8; padding:60px 0; font-size:13px; }
+  .banner { display:flex; align-items:center; gap:8px; background:#f0fdfa; border:1px solid #99f6e4; color:#0f766e; border-radius:10px; padding:10px 12px; margin-bottom:14px; font-size:12px; }
+  .deadlinewarn { background:#fef3c7; border:1px solid #f59e0b; color:#92400e; border-radius:10px; padding:10px 12px; margin-bottom:14px; font-size:12px; }
+  .namegrid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
+  .namebtn {
+    background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:18px 10px; text-align:center;
+    font-weight:600; font-size:14px; cursor:pointer; color:#0f172a;
+  }
+  .namebtn:hover { border-color:#5eead4; }
+
+  /* 上部の画面切替タブ */
+  .maintabs { display:flex; gap:6px; margin-bottom:14px; }
+  .maintab { flex:1; text-align:center; padding:8px 10px; border-radius:8px; font-size:13px; cursor:pointer; background:#fff; border:1px solid #e2e8f0; color:#64748b; }
+  .maintab.active { background:#0f172a; color:#fff; border-color:#0f172a; }
+  .punchcard { display:flex; align-items:center; gap:10px; background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:10px 12px; margin-bottom:8px; }
+  .punchcard .ptype { font-size:12px; font-weight:700; }
+  .punchcard .ptype.in { color:#0d9488; } .punchcard .ptype.out { color:#64748b; }
+  .punchcard .ptype.breakStart { color:#d97706; } .punchcard .ptype.breakEnd { color:#0284c7; }
+  .punchcard .pdate { font-size:11px; color:#94a3b8; }
+  .punchcard .ptime { margin-left:auto; font-size:14px; font-weight:700; color:#334155; }
+  .punchcard .pedited { font-size:10px; color:#d97706; }
+
+  /* 確定シフト確認(日別/半月/月) */
+  .tabs { display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap; }
+  .tab { padding:6px 10px; border-radius:8px; font-size:12px; cursor:pointer; background:#fff; border:1px solid #e2e8f0; color:#64748b; }
+  .tab.active { background:#0f172a; color:#fff; border-color:#0f172a; }
+  .navrow { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+  .datebar { display:flex; align-items:center; gap:6px; border:1px solid #e2e8f0; border-radius:8px; padding:5px 8px; background:#fff; }
+  .datebar input { width:auto; margin:0; padding:2px; border:none; }
+  .gridwrap { width:100%; background:#fff; border:1px solid #e2e8f0; border-radius:14px; }
+  .gridinner { width:100%; }
+  .ghead { display:flex; border-bottom:1px solid #f1f5f9; }
+  .gnamecol { width:80px; flex-shrink:0; padding:6px 6px; font-size:9px; color:#94a3b8; font-weight:600; }
+  .ghours { display:flex; flex:1; }
+  .ghour { flex:1; min-width:0; text-align:center; font-size:8px; color:#94a3b8; padding:5px 0; border-left:1px solid #f8fafc; overflow:hidden; white-space:nowrap; }
+  .growrap { display:flex; border-bottom:1px solid #f8fafc; }
+  .gname { width:80px; flex-shrink:0; padding:6px; }
+  .gname .n { font-size:11px; font-weight:700; color:#334155; }
+  .gtrack { position:relative; flex:1; padding:8px 0; }
+  .glines { position:absolute; inset:0; display:flex; pointer-events:none; }
+  .gline { flex:1; border-left:1px solid #f8fafc; }
+  .gasn { position:relative; height:26px; }
+  .gasnbar {
+    position:absolute; top:0; height:26px; background:#dcfce7; border:1px solid #4ade80; border-radius:4px;
+    font-size:10px; font-weight:700; color:#166534; line-height:24px; padding:0 5px; overflow:hidden; white-space:nowrap;
+  }
+  .gasnbreak { position:absolute; top:0; height:26px; background:rgba(255,255,255,.65); border-left:1px dashed #4ade80; border-right:1px dashed #4ade80; }
+  .glegend { display:flex; gap:12px; font-size:10px; color:#94a3b8; margin-top:8px; flex-wrap:wrap; align-items:center; }
+  .glegend .sw { display:inline-block; width:14px; height:8px; border-radius:3px; vertical-align:middle; margin-right:4px; }
+  #periodTable { table-layout:fixed; width:100%; font-size:10px; }
+  #periodTable th, #periodTable td { text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:4px 2px; border-bottom:1px solid #f8fafc; }
+  #periodTable th:first-child, #periodTable td:first-child { text-align:left; background:#fff; width:60px; padding-left:5px; }
+  #periodTable td.pcell.on { background:#f0fdfa; color:#0f766e; font-weight:600; }
+  #periodTable .pname { font-weight:700; color:#334155; font-size:10px; }
+  #periodTable .phours { font-size:8px; color:#0d9488; }
+
+  /* ページ間ナビ(リンク) */
+  a.maintab { text-decoration:none; color:#334155; display:block; }
+  a.maintab.active { color:#fff; }
+  .maintab { padding:8px 4px; font-size:12px; }
+  .muted { color:#94a3b8; font-size:12px; }

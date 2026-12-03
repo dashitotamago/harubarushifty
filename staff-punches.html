@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Shifly - 打刻履歴</title>
+<link rel="preconnect" href="https://script.google.com" />
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin />
+<link rel="stylesheet" href="staff.css" />
+</head>
+<body>
+<div class="wrap">
+  <div id="loading">読み込み中...</div>
+  <div id="loginView" class="hidden"></div>
+  <div id="mainView" class="hidden">
+    <div class="top">
+      <div class="name" id="staffNameLabel"></div>
+      <button class="logout" onclick="logout()">ログアウト</button>
+    </div>
+    <div class="maintabs" id="nav"></div>
+
+    <div id="punchesSection">
+      <div class="monthnav">
+        <button onclick="changePunchMonth(-1)">←</button>
+        <div class="label" id="punchMonthLabel"></div>
+        <button onclick="changePunchMonth(1)">→</button>
+      </div>
+      <div id="punchList"></div>
+    </div>
+  </div>
+
+</div>
+<script src="staff-core.js"></script>
+<script>
+window.PAGE_KEY = "punches";
+/* ==== 打刻履歴(自分の分のみ・閲覧専用) ==== */
+let punchYm = (() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() + 1 }; })();
+
+const PUNCH_TYPE_LABEL = { in: "出勤", out: "退勤", breakStart: "休憩開始", breakEnd: "休憩終了" };
+
+function changePunchMonth(n) {
+  const total = punchYm.y * 12 + (punchYm.m - 1) + n;
+  punchYm = { y: Math.floor(total / 12), m: (total % 12) + 1 };
+  renderPunches();
+}
+
+async function renderPunches() {
+  document.getElementById("punchMonthLabel").textContent = `${punchYm.y}年${punchYm.m}月`;
+  const list = document.getElementById("punchList");
+  list.innerHTML = `<p style="text-align:center; color:#94a3b8; font-size:13px;">読み込み中...</p>`;
+  let punches;
+  try {
+    punches = await apiCall(API_URL, "getMyPunches", { staffId: loggedInStaff.id, year: punchYm.y, month: punchYm.m });
+  } catch (e) {
+    list.innerHTML = `<p style="text-align:center; color:#e11d48; font-size:13px;">読み込みに失敗しました: ${e.message}</p>`;
+    return;
+  }
+  if (punches.length === 0) {
+    list.innerHTML = `<p style="text-align:center; color:#94a3b8; font-size:13px;">この月の打刻履歴はまだありません</p>`;
+    return;
+  }
+  list.innerHTML = "";
+  punches.slice().reverse().forEach((p) => {
+    const t = new Date(p.timestamp);
+    const timeStr = String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0");
+    const wd = weekdayOf(p.date);
+    const div = document.createElement("div");
+    div.className = "punchcard";
+    div.innerHTML = `
+      <div>
+        <div class="ptype ${p.type}">${PUNCH_TYPE_LABEL[p.type] || p.type}</div>
+        <div class="pdate">${Number(p.date.slice(5,7))}/${Number(p.date.slice(8,10))}(${wd})${p.editedByAdmin === true || p.editedByAdmin === "TRUE" ? ` <span class="pedited">・管理者が修正</span>` : ""}</div>
+      </div>
+      <div class="ptime">${timeStr}</div>
+    `;
+    list.appendChild(div);
+  });
+}
+
+function onStaffReady() { renderPunches(); }
+bootStaff();
+</script>
+</body>
+</html>

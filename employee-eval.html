@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Shifly - 従業員管理 勤務評価度</title>
+<link rel="preconnect" href="https://script.google.com" />
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin />
+<link rel="stylesheet" href="employee.css" />
+</head>
+<body>
+<div class="wrap">
+  <div id="loading">読み込み中...</div>
+  <div id="loginView" class="hidden"></div>
+  <div id="mainView" class="hidden">
+    <div class="top">
+      <h2 style="margin:0">従業員管理</h2>
+      <button class="logout" onclick="logout()">ログアウト</button>
+    </div>
+    <div class="tabs" id="nav"></div>
+
+    <div id="tab-evaluation">
+      <div class="navrow" style="justify-content:space-between;">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button class="secondary small" onclick="evalChangeMonth(-1)">←</button>
+          <div id="evalMonthLabel" style="font-weight:600; font-size:14px;"></div>
+          <button class="secondary small" onclick="evalChangeMonth(1)">→</button>
+        </div>
+        <div>
+          <button class="secondary small" id="evalBtn1" onclick="setEvalPeriod(1)">月次</button>
+          <button class="secondary small" id="evalBtn3" onclick="setEvalPeriod(3)">3ヶ月</button>
+          <button class="secondary small" id="evalBtn6" onclick="setEvalPeriod(6)">半年</button>
+        </div>
+      </div>
+      <div class="card">
+        <table>
+          <thead>
+            <tr>
+              <th>スタッフ</th><th>希望シフトイン回数</th><th>シフトイン時間</th>
+              <th>遅刻回数</th><th>乖離率</th>
+            </tr>
+          </thead>
+          <tbody id="evalBody"></tbody>
+        </table>
+      </div>
+      <p class="muted">
+        希望シフトイン回数=希望提出日と確定シフト日を合わせた(重複なし)日数。
+        遅刻回数=確定シフト開始時刻より出勤打刻が1分以上遅い回数。
+        乖離率=(実績時間−予定時間)÷予定時間×100(プラスは働きすぎ、マイナスは早退・欠勤傾向)。
+      </p>
+    </div>
+  </div>
+</div>
+<script src="employee-core.js"></script>
+<script>
+window.PAGE_KEY = "evaluation";
+let evalYm = (() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() + 1 }; })();
+
+let evalPeriod = 1; // 1 | 3 | 6
+
+/* ---- 給与計算(サーバー側であらかじめ集計済みのデータだけを受け取る) ---- */
+/* ---- 勤務評価度 ---- */
+function evalChangeMonth(n) {
+  const total = evalYm.y * 12 + (evalYm.m - 1) + n;
+  evalYm = { y: Math.floor(total / 12), m: (total % 12) + 1 };
+  renderEvaluation();
+}
+
+function setEvalPeriod(p) {
+  evalPeriod = p;
+  renderEvaluation();
+}
+
+function evalRateColor(rate, scheduledHours) {
+  if (scheduledHours === 0) return "#94a3b8";
+  const abs = Math.abs(rate);
+  if (abs <= 10) return "#059669";
+  if (abs <= 25) return "#d97706";
+  return "#e11d48";
+}
+
+async function renderEvaluation() {
+  ["1", "3", "6"].forEach((p) => document.getElementById("evalBtn" + p).style.background = (Number(p) === evalPeriod ? "#0f172a" : "#fff"));
+  ["1", "3", "6"].forEach((p) => document.getElementById("evalBtn" + p).style.color = (Number(p) === evalPeriod ? "#fff" : "#334155"));
+  const periodLabel = evalPeriod === 1 ? `${evalYm.y}年${evalYm.m}月` : `過去${evalPeriod}ヶ月(〜${evalYm.y}年${evalYm.m}月)`;
+  document.getElementById("evalMonthLabel").textContent = periodLabel;
+
+  const body = document.getElementById("evalBody");
+  body.innerHTML = `<tr><td colspan="5" class="muted">集計中...</td></tr>`;
+  const rows = await apiCall("getEvaluationSummary", { year: evalYm.y, month: evalYm.m, monthsBack: evalPeriod });
+  body.innerHTML = "";
+  rows.forEach((r) => {
+    const tr = document.createElement("tr");
+    const rateText = (r.scheduledHours === 0 && r.actualHours === 0) ? "―" : `${r.deviationRate > 0 ? "+" : ""}${r.deviationRate.toFixed(1)}%`;
+    tr.innerHTML = `
+      <td>${r.name}</td>
+      <td>${r.shiftInDays}回</td>
+      <td>${r.shiftInHours.toFixed(1)}時間</td>
+      <td style="color:${r.lateCount > 0 ? '#e11d48' : '#94a3b8'}; font-weight:${r.lateCount > 0 ? '700' : '400'}">${r.lateCount}回</td>
+      <td style="color:${evalRateColor(r.deviationRate, r.scheduledHours)}; font-weight:700">${rateText}</td>
+    `;
+    body.appendChild(tr);
+  });
+}
+
+function onAdminReady() { renderEvaluation(); }
+bootAdmin();
+</script>
+</body>
+</html>

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Shifly - 管理者 ボーナス</title>
+<link rel="preconnect" href="https://script.google.com" />
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin />
+<link rel="stylesheet" href="admin.css" />
+</head>
+<body>
+<div class="wrap">
+  <div id="loading">読み込み中...</div>
+  <div id="loginView" class="hidden"></div>
+  <div id="mainView" class="hidden">
+    <div class="top">
+      <h2 style="margin:0">管理画面</h2>
+      <button class="logout" onclick="logout()">ログアウト</button>
+    </div>
+    <div class="tabs" id="nav"></div>
+
+    <div id="tab-budget">
+      <div class="navrow">
+        <button class="secondary small" onclick="budgetChangeMonth(-1)">←</button>
+        <div id="budgetMonthLabel" style="font-weight:600; font-size:14px;"></div>
+        <button class="secondary small" onclick="budgetChangeMonth(1)">→</button>
+      </div>
+      <div class="card">
+        <h3>ボーナス(個別)</h3>
+        <p class="muted">表示中の月について、スタッフごとに個別のボーナス額を設定します。</p>
+        <div id="bonusList"></div>
+      </div>
+      <div class="card">
+        <h3>ボーナス分割プラン</h3>
+        <p class="muted">総額を指定した月数で分割して、毎月の「自分の記録」に自動で反映します(端数は最終月にまとめて支給)。</p>
+        <div class="row">
+          <div style="flex:1"><label>スタッフ</label><select id="planStaff"></select></div>
+        </div>
+        <div class="row">
+          <div style="flex:1"><label>総額(円)</label><input id="planTotal" type="number" /></div>
+          <div style="flex:1"><label>開始月</label><input id="planStart" type="month" /></div>
+          <div style="flex:1"><label>分割月数</label><input id="planMonths" type="number" value="1" /></div>
+        </div>
+        <button onclick="addBonusPlan()">追加する</button>
+        <div id="planList" style="margin-top:10px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="admin-core.js"></script>
+<script>
+window.PAGE_KEY = "bonus";
+/* ==== ボーナス(指示書 追加分) ==== */
+
+let budgetYm = (() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() + 1 }; })();
+
+function budgetChangeMonth(n) {
+  const total = budgetYm.y * 12 + (budgetYm.m - 1) + n;
+  budgetYm = { y: Math.floor(total / 12), m: (total % 12) + 1 };
+  renderBudgetTab();
+}
+
+async function renderBudgetTab() {
+  document.getElementById("budgetMonthLabel").textContent = `${budgetYm.y}年${budgetYm.m}月`;
+  renderBonusStaffUI();
+  renderBonusPlans();
+}
+
+async function renderBonusStaffUI() {
+  const ym = `${budgetYm.y}-${String(budgetYm.m).padStart(2,"0")}`;
+  const bonuses = await apiCall(API_URL, "getBonusesForMonth", { month: ym });
+  const sel = document.getElementById("planStaff");
+  sel.innerHTML = staffList.map((s) => `<option value="${s.id}">${s.name}</option>`).join("");
+  document.getElementById("bonusList").innerHTML = staffList.map((s) => `
+    <div class="row" style="padding:5px 0;">
+      <div style="flex:1; font-size:13px;">${s.name}</div>
+      <input type="number" style="width:120px; margin:0;" id="bonusInput_${s.id}" value="${bonuses[s.id] || 0}" />
+      <button class="secondary small" style="width:auto;" onclick="saveBonus('${s.id}')">保存</button>
+    </div>
+  `).join("");
+}
+
+async function saveBonus(staffId) {
+  const ym = `${budgetYm.y}-${String(budgetYm.m).padStart(2,"0")}`;
+  const amount = Number(document.getElementById("bonusInput_" + staffId).value) || 0;
+  await apiCall(API_URL, "setBonus", { month: ym, staffId, amount });
+  alert("保存しました");
+}
+
+async function renderBonusPlans() {
+  const plans = await apiCall(API_URL, "getBonusPlans");
+  const nameOf = (id) => (staffList.find((s) => s.id === id) || {}).name || "?";
+  document.getElementById("planList").innerHTML = plans.map((p) => `
+    <div class="row" style="padding:5px 0; font-size:13px;">
+      <div>${nameOf(p.staffId)}: ${yen(p.total)}を${p.months}か月で分割(${p.startMonth}開始)</div>
+      <button class="danger small" style="width:auto;" onclick="deleteBonusPlan('${p.id}')">削除</button>
+    </div>
+  `).join("") || `<p class="muted">プランはありません</p>`;
+}
+
+async function addBonusPlan() {
+  const staffId = document.getElementById("planStaff").value;
+  const total = Number(document.getElementById("planTotal").value) || 0;
+  const startMonth = document.getElementById("planStart").value;
+  const months = Number(document.getElementById("planMonths").value) || 1;
+  if (!staffId || !total || !startMonth) { alert("スタッフ・総額・開始月を入力してください"); return; }
+  await apiCall(API_URL, "addBonusPlan", { staffId, total, startMonth, months });
+  document.getElementById("planTotal").value = "";
+  await renderBonusPlans();
+}
+
+async function deleteBonusPlan(id) {
+  if (!confirm("このプランを削除しますか?")) return;
+  await apiCall(API_URL, "deleteBonusPlan", { id });
+  await renderBonusPlans();
+}
+
+async function onAdminReady() {
+  await loadAdminData(["staff"]);
+  renderBudgetTab();
+}
+function onLookupsRefreshed() { renderBonusStaffUI(); }
+bootAdmin();
+</script>
+</body>
+</html>

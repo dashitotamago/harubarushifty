@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Shifly - 確定シフト</title>
+<link rel="preconnect" href="https://script.google.com" />
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin />
+<link rel="stylesheet" href="staff.css" />
+</head>
+<body>
+<div class="wrap">
+  <div id="loading">読み込み中...</div>
+  <div id="loginView" class="hidden"></div>
+  <div id="mainView" class="hidden">
+    <div class="top">
+      <div class="name" id="staffNameLabel"></div>
+      <button class="logout" onclick="logout()">ログアウト</button>
+    </div>
+    <div class="maintabs" id="nav"></div>
+
+    <div id="confirmSection">
+      <div class="tabs">
+        <div class="tab active" data-view="day" onclick="switchConfirmView('day')">日別</div>
+        <div class="tab" data-view="2week" onclick="switchConfirmView('2week')">前半・後半</div>
+        <div class="tab" data-view="month" onclick="switchConfirmView('month')">1ヶ月</div>
+      </div>
+
+      <!-- 日別 -->
+      <div id="confirmDayView">
+        <div class="navrow">
+          <button class="secondary small" onclick="confirmDayChange(-1)">←</button>
+          <div class="datebar">
+            <input id="confirmDate" type="date" onchange="renderConfirmDay()" />
+            <span id="confirmDateWeekday" style="font-size:12px; font-weight:600; color:#64748b;"></span>
+          </div>
+          <button class="secondary small" onclick="confirmDayChange(1)">→</button>
+          <button class="secondary small" onclick="confirmDayToday()">今日</button>
+        </div>
+        <div class="gridwrap">
+          <div class="gridinner">
+            <div class="ghead">
+              <div class="gnamecol">スタッフ</div>
+              <div class="ghours" id="cghours"></div>
+            </div>
+            <div id="confirmGridRows"></div>
+          </div>
+        </div>
+        <div class="glegend">
+          <span><span class="sw" style="background:#dcfce7; border:1px solid #4ade80"></span>確定シフト(白い切れ目=休憩)</span>
+        </div>
+      </div>
+
+      <!-- 半月・月 -->
+      <div id="confirmPeriodView" class="hidden">
+        <div class="navrow">
+          <button class="secondary small" onclick="confirmPeriodChange(-1)">←</button>
+          <div id="confirmPeriodLabel" style="font-weight:600; font-size:13px;"></div>
+          <button class="secondary small" onclick="confirmPeriodChange(1)">→</button>
+          <button class="secondary small" onclick="confirmPeriodToday()">今日</button>
+        </div>
+        <div class="gridwrap">
+          <table id="periodTable">
+            <thead><tr id="confirmPeriodHead"></tr></thead>
+            <tbody id="confirmPeriodBody"></tbody>
+          </table>
+        </div>
+        <p class="muted">スタッフ名の横の時間は、その期間の確定シフト合計時間(休憩を除く)です。</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+<script src="staff-core.js"></script>
+<script>
+window.PAGE_KEY = "confirm";
+/* ==== 確定シフト確認(全スタッフ・閲覧専用) ==== */
+const CGRID_START_HOUR = 8; // シフト管理画面と合わせて8時〜24時
+
+const CGRID_END_HOUR = 24;
+
+const CGRID_HOURS = Array.from({ length: CGRID_END_HOUR - CGRID_START_HOUR }, (_, i) => CGRID_START_HOUR + i);
+
+const CGRID_RANGE_MIN = (CGRID_END_HOUR - CGRID_START_HOUR) * 60;
+
+let confirmDateVal = todayStr();
+
+let confirmViewMode = "day"; // day | 2week | month
+
+let confirmPeriodAnchor = todayStr();
+
+function switchConfirmView(mode) {
+  confirmViewMode = mode;
+  document.querySelectorAll('.tabs .tab[data-view]').forEach((t) => t.classList.toggle("active", t.dataset.view === mode));
+  document.getElementById("confirmDayView").classList.toggle("hidden", mode !== "day");
+  document.getElementById("confirmPeriodView").classList.toggle("hidden", mode === "day");
+  if (mode === "day") renderConfirmDay();
+  else renderConfirmPeriod();
+}
+
+function cClampMin(min) { return Math.max(CGRID_START_HOUR * 60, Math.min(CGRID_END_HOUR * 60, min)); }
+
+function cPos(start, end) {
+  let s = toMin(start);
+  let e = toMin(end);
+  if (e <= s) e += 24 * 60; // 終了時刻が開始より前(=日をまたぐ)場合は翌日として扱う
+  const left = ((cClampMin(s) - CGRID_START_HOUR * 60) / CGRID_RANGE_MIN) * 100;
+  let width = ((cClampMin(e) - cClampMin(s)) / CGRID_RANGE_MIN) * 100;
+  if (width > 0 && width < 1.5) width = 1.5;
+  return { left, width };
+}
+
+function cHours(a) {
+  const breakMin = (a.breakStart && a.breakEnd) ? Math.max(0, toMin(a.breakEnd) - toMin(a.breakStart)) : 0;
+  return Math.max(0, toMin(a.end) - toMin(a.start) - breakMin) / 60;
+}
+
+function confirmDayChange(n) {
+  confirmDateVal = addDays(document.getElementById("confirmDate").value || confirmDateVal, n);
+  document.getElementById("confirmDate").value = confirmDateVal;
+  renderConfirmDay();
+}
+
+function confirmDayToday() {
+  confirmDateVal = todayStr();
+  document.getElementById("confirmDate").value = confirmDateVal;
+  renderConfirmDay();
+}
+
+async function renderConfirmDay() {
+  const date = document.getElementById("confirmDate").value || confirmDateVal;
+  confirmDateVal = date;
+  document.getElementById("cghours").innerHTML = CGRID_HOURS.map((h) => `<div class="ghour">${h}時</div>`).join("");
+  const rows = document.getElementById("confirmGridRows");
+  rows.innerHTML = `<div class="muted" style="padding:14px;">読み込み中...</div>`;
+  let dayData;
+  try {
+    dayData = await apiCall(API_URL, "getDayData", { date });
+  } catch (e) {
+    rows.innerHTML = `<div class="error" style="padding:14px;">読み込みに失敗しました: ${e.message}</div>`;
+    return;
+  }
+  document.getElementById("confirmDateWeekday").textContent = `(${weekdayOf(date)}${dayData.isHoliday ? "祝" : ""})`;
+  rows.innerHTML = "";
+  staffListCache.forEach((s) => {
+    const mine = dayData.assigned.filter((a) => a.staffId === s.id);
+    const asg = mine.length ? mine[mine.length - 1] : null;
+    const dayH = mine.reduce((sum, a) => sum + cHours(a), 0);
+    const barHtml = asg ? (() => {
+      const p = cPos(asg.start, asg.end);
+      const hasBreak = asg.breakStart && asg.breakEnd;
+      const breakHtml = hasBreak ? (() => {
+        const bp = cPos(asg.breakStart, asg.breakEnd);
+        return `<div class="gasnbreak" style="left:${bp.left}%; width:${bp.width}%"></div>`;
+      })() : "";
+      if (asg.segments && asg.segments.length > 0) {
+        const segBars = asg.segments.map((seg) => {
+          const sp = cPos(seg.start, seg.end);
+          const pos = positionListCache.find((x) => x.id === seg.positionId);
+          const color = pos ? pos.color : "#cbd5e1";
+          const label = pos ? pos.name : "?";
+          return `<div class="gasnbar" style="left:${sp.left}%; width:${sp.width}%; background:${color}; border-color:${color};">${label} ${seg.start}-${seg.end}</div>`;
+        }).join("");
+        return segBars + breakHtml;
+      }
+      return `<div class="gasnbar" style="left:${p.left}%; width:${p.width}%">${asg.start}-${asg.end}</div>${breakHtml}`;
+    })() : "";
+    const row = document.createElement("div");
+    row.className = "growrap";
+    row.innerHTML = `
+      <div class="gname"><div class="n">${s.name}${dayH > 0 ? ` <span class="phours">(${dayH.toFixed(1)}h)</span>` : ""}</div></div>
+      <div class="gtrack">
+        <div class="glines">${CGRID_HOURS.map(() => '<div class="gline"></div>').join("")}</div>
+        <div class="gasn">${barHtml}</div>
+      </div>
+    `;
+    rows.appendChild(row);
+  });
+  if (staffListCache.length === 0) {
+    rows.innerHTML = `<div class="muted" style="padding:14px;">スタッフが登録されていません</div>`;
+  }
+}
+
+function pad2c(n) { return String(n).padStart(2, "0"); }
+
+function confirmHalfPeriodDates(anchorDate) {
+  const d = new Date(anchorDate + "T00:00:00");
+  const y = d.getFullYear(), m = d.getMonth() + 1, day = d.getDate();
+  if (day <= 15) return Array.from({ length: 15 }, (_, i) => `${y}-${pad2c(m)}-${pad2c(i + 1)}`);
+  const last = new Date(y, m, 0).getDate();
+  return Array.from({ length: last - 15 }, (_, i) => `${y}-${pad2c(m)}-${pad2c(16 + i)}`);
+}
+
+function confirmShiftHalfPeriod(anchorDate, dir) {
+  const d = new Date(anchorDate + "T00:00:00");
+  const y = d.getFullYear(), m = d.getMonth() + 1, day = d.getDate();
+  const isFirstHalf = day <= 15;
+  if (dir > 0) {
+    if (isFirstHalf) return `${y}-${pad2c(m)}-16`;
+    const nd = new Date(y, m, 1);
+    return `${nd.getFullYear()}-${pad2c(nd.getMonth() + 1)}-01`;
+  }
+  if (!isFirstHalf) return `${y}-${pad2c(m)}-01`;
+  const pd = new Date(y, m - 2, 16);
+  return `${pd.getFullYear()}-${pad2c(pd.getMonth() + 1)}-16`;
+}
+
+function confirmPeriodDates() {
+  if (confirmViewMode === "2week") return confirmHalfPeriodDates(confirmPeriodAnchor);
+  const d = new Date(confirmPeriodAnchor + "T00:00:00");
+  const y = d.getFullYear(), m = d.getMonth() + 1;
+  const last = new Date(y, m, 0).getDate();
+  return Array.from({ length: last }, (_, i) => `${y}-${pad2c(m)}-${pad2c(i + 1)}`);
+}
+
+function confirmPeriodChange(n) {
+  if (confirmViewMode === "2week") {
+    confirmPeriodAnchor = confirmShiftHalfPeriod(confirmPeriodAnchor, n);
+  } else {
+    const d = new Date(confirmPeriodAnchor + "T00:00:00");
+    d.setMonth(d.getMonth() + n);
+    confirmPeriodAnchor = `${d.getFullYear()}-${pad2c(d.getMonth() + 1)}-01`;
+  }
+  renderConfirmPeriod();
+}
+
+function confirmPeriodToday() {
+  confirmPeriodAnchor = todayStr();
+  renderConfirmPeriod();
+}
+
+async function renderConfirmPeriod() {
+  const dates = confirmPeriodDates();
+  let label;
+  if (confirmViewMode === "2week") {
+    const y = Number(dates[0].slice(0, 4));
+    const m = Number(dates[0].slice(5, 7));
+    const isFirstHalf = Number(dates[0].slice(8, 10)) === 1;
+    label = `${y}年${m}月${isFirstHalf ? "前半(1〜15日)" : "後半(16〜" + dates[dates.length - 1].slice(8, 10) + "日)"}`;
+  } else {
+    label = dates[0].slice(0, 7);
+  }
+  document.getElementById("confirmPeriodLabel").textContent = label;
+
+  const body = document.getElementById("confirmPeriodBody");
+  body.innerHTML = `<tr><td colspan="${dates.length+1}" class="muted" style="padding:10px;">読み込み中...</td></tr>`;
+  let periodData, holidaysInRange;
+  try {
+    [periodData, holidaysInRange] = await Promise.all([
+      apiCall(API_URL, "getPeriodData", { startDate: dates[0], endDate: dates[dates.length - 1] }),
+      apiCall(API_URL, "getHolidaysInRange", { startDate: dates[0], endDate: dates[dates.length - 1] }),
+    ]);
+  } catch (e) {
+    body.innerHTML = `<tr><td colspan="${dates.length+1}" class="error" style="padding:10px;">読み込みに失敗しました: ${e.message}</td></tr>`;
+    return;
+  }
+  const holidaySet = new Set(holidaysInRange);
+
+  const headRow = document.getElementById("confirmPeriodHead");
+  headRow.innerHTML = `<th>スタッフ</th>` + dates.map((d) => {
+    const day = Number(d.slice(8, 10));
+    const wd = weekdayOf(d);
+    return `<th>${day}(${wd}${holidaySet.has(d) ? "祝" : ""})</th>`;
+  }).join("");
+
+  body.innerHTML = "";
+  staffListCache.forEach((s) => {
+    const mine = periodData.assigned.filter((a) => a.staffId === s.id);
+    const totalHours = mine.reduce((sum, a) => sum + cHours(a), 0);
+    const byDate = {};
+    mine.forEach((a) => { byDate[a.date] = a; });
+    const tr = document.createElement("tr");
+    const nameCell = `<td><div class="pname">${s.name}</div><div class="phours">${totalHours.toFixed(1)}時間</div></td>`;
+    const cells = dates.map((d) => {
+      const a = byDate[d];
+      if (!a) return `<td class="pcell"></td>`;
+      if (a.segments && a.segments.length > 0) {
+        const names = a.segments.map((seg) => {
+          const pos = positionListCache.find((x) => x.id === seg.positionId);
+          return `${pos ? pos.name : "?"} ${seg.start}-${seg.end}`;
+        }).join(" / ");
+        const colors = a.segments.map((seg) => {
+          const pos = positionListCache.find((x) => x.id === seg.positionId);
+          return pos ? pos.color : "#cbd5e1";
+        });
+        const stepPct = 100 / colors.length;
+        const gradient = colors.map((c, i) => `${c} ${(i*stepPct).toFixed(0)}%, ${c} ${((i+1)*stepPct).toFixed(0)}%`).join(", ");
+        return `<td class="pcell on" style="background:linear-gradient(90deg, ${gradient});" title="${names}">${a.start}-${a.end}</td>`;
+      }
+      return `<td class="pcell on" title="${a.start}-${a.end}">${a.start}-${a.end}</td>`;
+    }).join("");
+    tr.innerHTML = nameCell + cells;
+    body.appendChild(tr);
+  });
+  if (staffListCache.length === 0) {
+    body.innerHTML = `<tr><td colspan="${dates.length+1}" class="muted" style="padding:10px;">スタッフが登録されていません</td></tr>`;
+  }
+}
+
+async function onStaffReady() {
+  document.getElementById("confirmDate").value = todayStr();
+  await loadLookups();
+  renderCurrentConfirm();
+}
+function renderCurrentConfirm() {
+  if (confirmViewMode === "day") renderConfirmDay(); else renderConfirmPeriod();
+}
+function onLookupsRefreshed() { renderCurrentConfirm(); }
+bootStaff();
+</script>
+</body>
+</html>

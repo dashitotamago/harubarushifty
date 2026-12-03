@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Shifly - 管理者 設定</title>
+<link rel="preconnect" href="https://script.google.com" />
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin />
+<link rel="stylesheet" href="admin.css" />
+</head>
+<body>
+<div class="wrap">
+  <div id="loading">読み込み中...</div>
+  <div id="loginView" class="hidden"></div>
+  <div id="mainView" class="hidden">
+    <div class="top">
+      <h2 style="margin:0">管理画面</h2>
+      <button class="logout" onclick="logout()">ログアウト</button>
+    </div>
+    <div class="tabs" id="nav"></div>
+
+    <div id="tab-settings">
+      <p class="muted">管理者パスワード・打刻端末パスコードの変更は、従業員管理サイトに移動しました。</p>
+      <div class="card">
+        <h3>シフト種別(ポジション)</h3>
+        <p class="muted">シフトを時間帯ごとに色分けするための種別を登録します(例: ホール・キッチンなど)。</p>
+        <div class="row">
+          <div style="flex:1"><label>ポジション名</label><input id="newPositionName" placeholder="例) ホール" /></div>
+          <div style="flex:0 0 70px"><label>色</label><input id="newPositionColor" type="color" value="#f87171" style="padding:2px; height:36px;" /></div>
+        </div>
+        <button onclick="addPosition()">登録する</button>
+        <div id="positionList" style="margin-top:10px;"></div>
+      </div>
+      <div class="card">
+        <h3>祝日カレンダー</h3>
+        <p class="muted">日本の祝日は、Googleの祝日カレンダーを参照して自動的に「土日祝」の理論シフトが適用されます。ここでは、それとは別に、お店独自の休業日など「祝日ではないが土日祝扱いにしたい日」を追加で登録できます(任意)。</p>
+        <div class="row">
+          <div style="flex:1"><input id="newHolidayDate" type="date" /></div>
+          <button onclick="addHoliday()" style="width:auto;">追加</button>
+        </div>
+        <div id="holidayList" style="margin-top:8px;"></div>
+      </div>
+      <div class="card">
+        <h3>理論シフト(時間別必要人数)</h3>
+        <p class="muted">「平日」「土日祝」は標準のモードです。繁忙期など、独自のモードを追加してシフト管理画面の日別表示から日ごとに切り替えられます。</p>
+        <div class="tabs" id="modeTabs" style="margin-bottom:10px; flex-wrap:wrap;"></div>
+        <div class="row" style="margin-bottom:10px;">
+          <div style="flex:1"><input id="newModeName" placeholder="新しいモード名(例: 繁忙期)" /></div>
+          <button onclick="addStaffingMode()" style="width:auto;">追加</button>
+        </div>
+        <div id="requiredGrid"></div>
+        <div class="row" style="margin-top:10px;">
+          <button onclick="saveRequiredStaffing()">この内容で保存する</button>
+          <button class="danger" id="deleteModeBtn" onclick="deleteCurrentMode()" style="width:auto; display:none;">このモードを削除</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>シフト提出期限の解除</h3>
+        <p class="muted">1〜15日分は前月20日、16日〜月末分は当月5日が提出期限です。期限を過ぎてもスタッフに提出させたい場合、ここで期間ごとに解除できます。</p>
+        <div class="navrow">
+          <button class="secondary small" onclick="deadlineChangeMonth(-1)">←</button>
+          <div id="deadlineMonthLabel" style="font-weight:600; font-size:14px;"></div>
+          <button class="secondary small" onclick="deadlineChangeMonth(1)">→</button>
+        </div>
+        <div id="deadlineCards"></div>
+        <h3 style="margin-top:16px;">日付ごとの解除</h3>
+        <p class="muted">期限を過ぎた日だけ、個別に解除できます(期限前の日にはボタンは出ません)。</p>
+        <div id="dateUnlockList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="admin-core.js"></script>
+<script>
+window.PAGE_KEY = "settings";
+function renderHolidayList() {
+  const el = document.getElementById("holidayList");
+  if (holidayList.length === 0) {
+    el.innerHTML = `<p class="muted">まだ登録されていません。</p>`;
+    return;
+  }
+  el.innerHTML = holidayList.map((d) => `
+    <div class="positionitem">
+      <div class="pname">${d}</div>
+      <button class="danger small" onclick="deleteHoliday('${d}')">削除</button>
+    </div>
+  `).join("");
+}
+
+async function addHoliday() {
+  const date = document.getElementById("newHolidayDate").value;
+  if (!date) { alert("日付を選んでください"); return; }
+  await apiCall(API_URL, "addHoliday", { date });
+  document.getElementById("newHolidayDate").value = "";
+  await loadHolidays();
+}
+
+async function deleteHoliday(date) {
+  await apiCall(API_URL, "deleteHoliday", { date });
+  await loadHolidays();
+}
+
+function renderModeTabs() {
+  const el = document.getElementById("modeTabs");
+  el.innerHTML = staffingModesCache.map((m) => `
+    <div class="tab ${m.id === currentEditModeId ? "active" : ""}" onclick="switchEditMode('${m.id}')">${m.name}</div>
+  `).join("");
+}
+
+function switchEditMode(modeId) {
+  currentEditModeId = modeId;
+  renderModeTabs();
+  renderRequiredGrid();
+}
+
+function renderRequiredGrid() {
+  const mode = staffingModesCache.find((m) => m.id === currentEditModeId);
+  const current = mode ? mode.hours : {};
+  const el = document.getElementById("requiredGrid");
+  el.innerHTML = `<div class="reqgrid">` + GRID_HOURS.map((h) => `
+    <div class="reqcell">
+      <label>${h}時</label>
+      <input type="number" min="0" class="req-hour" data-hour="${h}" value="${current[h] !== undefined ? current[h] : 0}">
+    </div>
+  `).join("") + `</div>`;
+  document.getElementById("deleteModeBtn").style.display = (mode && !mode.builtin) ? "inline-block" : "none";
+}
+
+async function saveRequiredStaffing() {
+  const map = {};
+  document.querySelectorAll(".req-hour").forEach((inp) => {
+    map[inp.dataset.hour] = Number(inp.value) || 0;
+  });
+  await apiCall(API_URL, "updateStaffingModeHours", { id: currentEditModeId, hours: map });
+  const mode = staffingModesCache.find((m) => m.id === currentEditModeId);
+  if (mode) mode.hours = map;
+  alert("保存しました");
+}
+
+async function addStaffingMode() {
+  const name = document.getElementById("newModeName").value.trim();
+  if (!name) { alert("モード名を入力してください"); return; }
+  const mode = await apiCall(API_URL, "addStaffingMode", { name });
+  document.getElementById("newModeName").value = "";
+  staffingModesCache.push({ id: mode.id, name: mode.name, hours: {}, builtin: false });
+  currentEditModeId = mode.id;
+  renderModeTabs();
+  renderRequiredGrid();
+}
+
+async function deleteCurrentMode() {
+  if (!confirm("このモードを削除しますか?(このモードを使っている日付は自動判定に戻ります)")) return;
+  const result = await apiCall(API_URL, "deleteStaffingMode", { id: currentEditModeId });
+  if (!result.ok) { alert("削除できませんでした"); return; }
+  staffingModesCache = staffingModesCache.filter((m) => m.id !== currentEditModeId);
+  currentEditModeId = "weekday";
+  renderModeTabs();
+  renderRequiredGrid();
+}
+
+// その日の各時間帯の実際の人数を、確定シフトの開始〜終了から集計する
+
+/* ---- シフト種別(ポジション)管理 ---- */
+
+async function renderPositionList() {
+  const el = document.getElementById("positionList");
+  el.innerHTML = "";
+  positionList.forEach((p) => {
+    const div = document.createElement("div");
+    div.className = "positionitem";
+    div.innerHTML = `
+      <div class="swatch" style="background:${p.color}"></div>
+      <div class="pname">${p.name}</div>
+      <button class="danger small" onclick="deletePosition('${p.id}')">削除</button>
+    `;
+    el.appendChild(div);
+  });
+  if (positionList.length === 0) {
+    el.innerHTML = `<p class="muted">まだポジションが登録されていません。</p>`;
+  }
+}
+
+async function addPosition() {
+  const name = document.getElementById("newPositionName").value.trim();
+  const color = document.getElementById("newPositionColor").value;
+  if (!name) { alert("ポジション名を入力してください"); return; }
+  await apiCall(API_URL, "addPosition", { name, color });
+  document.getElementById("newPositionName").value = "";
+  await fetchLookup("positions");
+  renderPositionList();
+}
+
+async function deletePosition(id) {
+  if (!confirm("このポジションを削除しますか?(既存のシフトに設定されている分は色が消えます)")) return;
+  await apiCall(API_URL, "deletePosition", { id });
+  await fetchLookup("positions");
+  renderPositionList();
+}
+
+/* ---- シフト提出期限の解除 ---- */
+let deadlineYm = (() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() + 1 }; })();
+
+function deadlineChangeMonth(n) {
+  const total = deadlineYm.y * 12 + (deadlineYm.m - 1) + n;
+  deadlineYm = { y: Math.floor(total / 12), m: (total % 12) + 1 };
+  renderDeadlines();
+}
+
+function deadlineForPeriod(year, month, half) {
+  // half: 'first' → 前月20日 / 'second' → 当月5日
+  if (half === "first") return new Date(year, month - 2, 20);
+  return new Date(year, month - 1, 5);
+}
+
+async function renderDeadlines() {
+  document.getElementById("deadlineMonthLabel").textContent = `${deadlineYm.y}年${deadlineYm.m}月`;
+  const container = document.getElementById("deadlineCards");
+  container.innerHTML = `<p class="muted">読み込み中...</p>`;
+  let settings;
+  try {
+    settings = await apiCall(API_URL, "getSettings");
+  } catch (e) {
+    container.innerHTML = `<p class="error">読み込みに失敗しました: ${e.message}</p>`;
+    return;
+  }
+  const lastDay = new Date(deadlineYm.y, deadlineYm.m, 0).getDate();
+  const periods = [
+    { key: `${deadlineYm.y}-${String(deadlineYm.m).padStart(2,"0")}-first`, label: `${deadlineYm.m}月 1〜15日分`, deadline: deadlineForPeriod(deadlineYm.y, deadlineYm.m, "first") },
+    { key: `${deadlineYm.y}-${String(deadlineYm.m).padStart(2,"0")}-second`, label: `${deadlineYm.m}月 16〜${lastDay}日分`, deadline: deadlineForPeriod(deadlineYm.y, deadlineYm.m, "second") },
+  ];
+  container.innerHTML = "";
+  periods.forEach((p) => {
+    const unlocked = settings["unlockPeriod_" + p.key] === "true" || settings["unlockPeriod_" + p.key] === true;
+    const deadlineStr = `${p.deadline.getFullYear()}年${p.deadline.getMonth()+1}月${p.deadline.getDate()}日`;
+    const now = new Date();
+    const passed = now > p.deadline;
+    const div = document.createElement("div");
+    div.className = "deadlinecard";
+    div.innerHTML = `
+      <div class="row">
+        <div>
+          <div class="dtitle">${p.label}</div>
+          <div class="ddesc">提出期限: ${deadlineStr}${unlocked ? "(解除中・常に提出可能)" : passed ? "(期限を過ぎています)" : "(受付中)"}</div>
+        </div>
+        <button class="${unlocked ? "danger" : "secondary"} small" onclick="toggleDeadlineUnlock('${p.key}', ${!unlocked})">${unlocked ? "解除を取り消す" : "提出期限を解除する"}</button>
+      </div>
+    `;
+    container.appendChild(div);
+  });
+
+  await renderDateUnlocks();
+}
+
+// "YYYY-MM-DD" → "YYYY-MM-first"/"YYYY-MM-second"(Code_Staff.gsのperiodKeyForDateと同じロジック)
+
+function periodKeyForDateJs(dateStr) {
+  const y = dateStr.slice(0, 4), m = dateStr.slice(5, 7), day = Number(dateStr.slice(8, 10));
+  return `${y}-${m}-${day <= 15 ? "first" : "second"}`;
+}
+
+function deadlineForDateJs(dateStr) {
+  const periodKey = periodKeyForDateJs(dateStr);
+  const parts = periodKey.split("-");
+  return deadlineForPeriod(Number(parts[0]), Number(parts[1]), parts[2]);
+}
+
+async function renderDateUnlocks() {
+  const list = document.getElementById("dateUnlockList");
+  const lastDay = new Date(deadlineYm.y, deadlineYm.m, 0).getDate();
+  const startDate = `${deadlineYm.y}-${String(deadlineYm.m).padStart(2,"0")}-01`;
+  const endDate = `${deadlineYm.y}-${String(deadlineYm.m).padStart(2,"0")}-${String(lastDay).padStart(2,"0")}`;
+  let unlockedDates = [];
+  try {
+    unlockedDates = await apiCall(API_URL, "getUnlockedDatesInRange", { startDate, endDate });
+  } catch (e) {
+    list.innerHTML = `<p class="muted">読み込みに失敗しました</p>`;
+    return;
+  }
+  const now = new Date();
+  const rows = [];
+  for (let day = 1; day <= lastDay; day++) {
+    const date = `${deadlineYm.y}-${String(deadlineYm.m).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
+    const deadline = deadlineForDateJs(date);
+    const passed = now > deadline;
+    if (!passed) continue; // 期限前の日にはボタンを出さない
+    const unlocked = unlockedDates.indexOf(date) !== -1;
+    rows.push(`
+      <div class="row" style="padding:4px 0;">
+        <div style="font-size:13px;">${date}</div>
+        <button class="${unlocked ? "danger" : "secondary"} small" onclick="toggleDateUnlock('${date}')">${unlocked ? "🔓 受付延長中" : "🔒 締切済み"}</button>
+      </div>
+    `);
+  }
+  list.innerHTML = rows.length ? rows.join("") : `<p class="muted">この月には期限を過ぎた日がありません</p>`;
+}
+
+async function toggleDateUnlock(date) {
+  await apiCall(API_URL, "toggleUnlockedDate", { date });
+  await renderDateUnlocks();
+}
+
+async function toggleDeadlineUnlock(periodKey, unlock) {
+  await apiCall(API_URL, "setSetting", { key: "unlockPeriod_" + periodKey, value: unlock ? "true" : "false" });
+  await renderDeadlines();
+}
+
+async function onAdminReady() {
+  await loadAdminData(["positions", "holidays", "modes"]);
+  renderSettingsLists();
+  renderDeadlines();
+}
+function renderSettingsLists() {
+  if (!staffingModesCache.find((m) => m.id === currentEditModeId)) {
+    currentEditModeId = staffingModesCache[0] ? staffingModesCache[0].id : "weekday";
+  }
+  renderPositionList(); renderHolidayList(); renderModeTabs(); renderRequiredGrid();
+}
+function onLookupsRefreshed() { renderSettingsLists(); }
+bootAdmin();
+</script>
+</body>
+</html>

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Shifly - 従業員管理 設定</title>
+<link rel="preconnect" href="https://script.google.com" />
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin />
+<link rel="stylesheet" href="employee.css" />
+</head>
+<body>
+<div class="wrap">
+  <div id="loading">読み込み中...</div>
+  <div id="loginView" class="hidden"></div>
+  <div id="mainView" class="hidden">
+    <div class="top">
+      <h2 style="margin:0">従業員管理</h2>
+      <button class="logout" onclick="logout()">ログアウト</button>
+    </div>
+    <div class="tabs" id="nav"></div>
+
+    <div id="tab-settings">
+      <div class="card">
+        <h3>管理者パスワード変更</h3>
+        <p class="muted">シフト管理・給与確認・従業員管理、共通のパスワードです。</p>
+        <label>新しいパスワード</label>
+        <input id="newAdminPw" type="password" />
+        <button onclick="changeAdminPw()">変更する</button>
+        <div id="adminPwMsg" class="muted hidden" style="margin-top:8px;"></div>
+      </div>
+      <div class="card">
+        <h3>打刻端末パスコード</h3>
+        <p class="muted">店舗のiPadなど、打刻を許可する端末にだけこのパスコードを伝えてください。</p>
+        <label>パスコード</label>
+        <input id="newPasscode" />
+        <button onclick="changePasscode()">変更する</button>
+        <div id="passcodeMsg" class="muted hidden" style="margin-top:8px;"></div>
+      </div>
+      <div class="card">
+        <h3>出勤写真のLINE自動送信</h3>
+        <p class="muted">出勤打刻の写真を、指定したLINEグループへ自動で送信します。事前にLINE公式アカウント側の準備が必要です(詳しい手順は別途ご案内します)。</p>
+        <label>チャネルアクセストークン</label>
+        <input id="lineToken" placeholder="LINE Developersで発行したトークン" />
+        <label>グループID</label>
+        <input id="lineGroupId" placeholder="Cから始まる文字列" />
+        <button onclick="saveLineSettings()">保存する</button>
+        <button class="secondary" onclick="testLineSend()" style="margin-top:8px;">テスト送信する</button>
+        <div id="lineLastError" class="muted hidden" style="margin-top:10px; padding:8px; background:#fef2f2; border-radius:8px; color:#e11d48; word-break:break-all;"></div>
+        <div id="lineMsg" class="muted hidden" style="margin-top:8px; word-break:break-all;"></div>
+      </div>
+      <div class="card">
+        <h3>雇用保険料率・遅刻猶予</h3>
+        <p class="muted">「自分の記録」(シフト提出サイト)で使う簡易設定です。既定値:雇用保険料率0.5%、遅刻猶予1分(1分を超えて遅れたら遅刻とみなす)。</p>
+        <div class="row">
+          <div style="flex:1"><label>雇用保険料率(%)</label><input id="insRateInput" type="number" step="0.01" /></div>
+          <div style="flex:1"><label>遅刻猶予(分)</label><input id="lateGraceInput" type="number" /></div>
+        </div>
+        <button onclick="saveExtraSettings()">保存する</button>
+        <div id="extraSettingsMsg" class="muted hidden" style="margin-top:8px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="employee-core.js"></script>
+<script>
+window.PAGE_KEY = "settings";
+/* ---- 設定(管理者パスワード・打刻パスコード) ---- */
+async function changeAdminPw() {
+  const pw = document.getElementById("newAdminPw").value;
+  const msg = document.getElementById("adminPwMsg");
+  msg.style.color = "";
+  if (pw.length < 4) { msg.textContent = "4文字以上で設定してください"; msg.classList.remove("hidden"); return; }
+  try {
+    const result = await apiCall("setAdminPassword", { password: pw });
+    document.getElementById("newAdminPw").value = "";
+    if (result.verified) {
+      msg.style.color = "#0d9488";
+      msg.textContent = "✅ 変更を確認しました。次回ログインから新しいパスワードをお使いください。";
+    } else {
+      msg.style.color = "#e11d48";
+      msg.textContent = "⚠️ 保存を試みましたが、反映の確認が取れませんでした。もう一度お試しいただくか、時間をおいて再度確認してください。";
+    }
+    msg.classList.remove("hidden");
+  } catch (e) {
+    msg.style.color = "#e11d48";
+    msg.textContent = "変更に失敗しました: " + e.message;
+    msg.classList.remove("hidden");
+  }
+}
+
+async function changePasscode() {
+  const code = document.getElementById("newPasscode").value.trim();
+  const msg = document.getElementById("passcodeMsg");
+  msg.style.color = "";
+  if (code.length < 4) { msg.textContent = "4文字以上で設定してください"; msg.classList.remove("hidden"); return; }
+  try {
+    const result = await apiCall("setSetting", { key: "punchPasscode", value: code });
+    document.getElementById("newPasscode").value = "";
+    if (result.verified) {
+      msg.style.color = "#0d9488";
+      msg.textContent = "✅ 変更を確認しました。";
+    } else {
+      msg.style.color = "#e11d48";
+      msg.textContent = "⚠️ 保存を試みましたが、反映の確認が取れませんでした。もう一度お試しください。";
+    }
+    msg.classList.remove("hidden");
+  } catch (e) {
+    msg.style.color = "#e11d48";
+    msg.textContent = "変更に失敗しました: " + e.message;
+    msg.classList.remove("hidden");
+  }
+}
+
+/* ---- LINE通知設定 ---- */
+async function loadLineSettings() {
+  try {
+    const s = await apiCall("getLineSettingsForEdit");
+    document.getElementById("lineToken").value = s.token || "";
+    document.getElementById("lineGroupId").value = s.groupId || "";
+    const errEl = document.getElementById("lineLastError");
+    if (s.lastLineError) {
+      errEl.textContent = "⚠️ 直近の打刻時、LINE送信でこのエラーが発生していました: " + s.lastLineError;
+      errEl.classList.remove("hidden");
+    } else {
+      errEl.classList.add("hidden");
+    }
+  } catch (e) {
+    // 読み込み失敗時は空欄のままにしておく
+  }
+}
+
+async function saveLineSettings() {
+  const token = document.getElementById("lineToken").value.trim();
+  const groupId = document.getElementById("lineGroupId").value.trim();
+  const msg = document.getElementById("lineMsg");
+  msg.style.color = "";
+  try {
+    const r1 = await apiCall("setSetting", { key: "lineChannelAccessToken", value: token });
+    const r2 = await apiCall("setSetting", { key: "lineGroupId", value: groupId });
+    if (r1.verified && r2.verified) {
+      msg.style.color = "#0d9488";
+      msg.textContent = "✅ 保存を確認しました。";
+    } else {
+      msg.style.color = "#e11d48";
+      msg.textContent = "⚠️ 保存を試みましたが、反映の確認が取れませんでした。もう一度お試しください。";
+    }
+  } catch (e) {
+    msg.style.color = "#e11d48";
+    msg.textContent = "保存に失敗しました: " + e.message;
+  }
+  msg.classList.remove("hidden");
+}
+
+async function testLineSend() {
+  const msg = document.getElementById("lineMsg");
+  msg.style.color = "";
+  msg.textContent = "送信中...";
+  msg.classList.remove("hidden");
+  try {
+    const result = await apiCall("testLineSend");
+    if (result.ok) {
+      msg.style.color = "#0d9488";
+      msg.textContent = "✅ 送信に成功しました(ステータス " + result.statusCode + ")。LINEグループを確認してください。";
+    } else {
+      msg.style.color = "#e11d48";
+      msg.textContent = "❌ 送信に失敗しました(ステータス " + result.statusCode + "): " + result.body;
+    }
+  } catch (e) {
+    msg.style.color = "#e11d48";
+    msg.textContent = "テスト送信に失敗しました: " + e.message;
+  }
+}
+
+/* ---- 雇用保険料率・遅刻猶予 ---- */
+async function loadExtraSettings() {
+  try {
+    const s = await apiCall("getExtraSettings");
+    document.getElementById("insRateInput").value = s.insRate;
+    document.getElementById("lateGraceInput").value = s.lateGraceMin;
+  } catch (e) { /* 読み込み失敗時は空欄のまま */ }
+}
+
+async function saveExtraSettings() {
+  const insRate = document.getElementById("insRateInput").value;
+  const lateGraceMin = document.getElementById("lateGraceInput").value;
+  const msg = document.getElementById("extraSettingsMsg");
+  msg.style.color = "";
+  try {
+    const r1 = await apiCall("setSetting", { key: "insRate", value: insRate });
+    const r2 = await apiCall("setSetting", { key: "lateGraceMin", value: lateGraceMin });
+    if (r1.verified && r2.verified) {
+      msg.style.color = "#0d9488";
+      msg.textContent = "✅ 保存を確認しました。";
+    } else {
+      msg.style.color = "#e11d48";
+      msg.textContent = "⚠️ 保存を試みましたが、反映の確認が取れませんでした。もう一度お試しください。";
+    }
+  } catch (e) {
+    msg.style.color = "#e11d48";
+    msg.textContent = "保存に失敗しました: " + e.message;
+  }
+  msg.classList.remove("hidden");
+}
+
+function onAdminReady() { loadLineSettings(); loadExtraSettings(); }
+bootAdmin();
+</script>
+</body>
+</html>

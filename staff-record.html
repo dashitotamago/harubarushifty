@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Shifly - 自分の記録</title>
+<link rel="preconnect" href="https://script.google.com" />
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin />
+<link rel="stylesheet" href="staff.css" />
+</head>
+<body>
+<div class="wrap">
+  <div id="loading">読み込み中...</div>
+  <div id="loginView" class="hidden"></div>
+  <div id="mainView" class="hidden">
+    <div class="top">
+      <div class="name" id="staffNameLabel"></div>
+      <button class="logout" onclick="logout()">ログアウト</button>
+    </div>
+    <div class="maintabs" id="nav"></div>
+
+    <div id="myrecordSection">
+      <div class="monthnav">
+        <button onclick="changeMyRecordMonth(-1)">←</button>
+        <div class="label" id="myrecordMonthLabel"></div>
+        <button onclick="changeMyRecordMonth(1)">→</button>
+      </div>
+      <div id="myrecordBody">
+        <p class="muted">読み込み中...</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+<script src="staff-core.js"></script>
+<script>
+window.PAGE_KEY = "record";
+/* ==== 自分の記録(指示書 1-10〜1-16) ==== */
+let myrecordYm = (() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() + 1 }; })();
+
+function changeMyRecordMonth(n) {
+  // 未来月へは進めない、過去は6か月前まで
+  const now = new Date();
+  const total = myrecordYm.y * 12 + (myrecordYm.m - 1) + n;
+  const nowTotal = now.getFullYear() * 12 + now.getMonth();
+  if (total > nowTotal) return;
+  if (nowTotal - total > 6) return;
+  myrecordYm = { y: Math.floor(total / 12), m: (total % 12) + 1 };
+  renderMyRecord();
+}
+
+async function renderMyRecord() {
+  document.getElementById("myrecordMonthLabel").textContent = `${myrecordYm.y}年${myrecordYm.m}月`;
+  const body = document.getElementById("myrecordBody");
+  body.innerHTML = `<p class="muted">読み込み中...</p>`;
+  let r;
+  try {
+    r = await apiCall(API_URL, "getMyRecord", { staffId: loggedInStaff.id, year: myrecordYm.y, month: myrecordYm.m });
+  } catch (e) {
+    body.innerHTML = `<p class="error">読み込めませんでした。<a onclick="renderMyRecord()" style="color:#0d9488; cursor:pointer;">再読み込み</a></p>`;
+    return;
+  }
+  if (!r || !r.ok) {
+    body.innerHTML = `<p class="error">読み込めませんでした。<a onclick="renderMyRecord()" style="color:#0d9488; cursor:pointer;">再読み込み</a></p>`;
+    return;
+  }
+
+  const planText = r.bonusPlans.map((p) => `総額${yen(p.total)}を${p.months}か月で分割(${p.currentIndex}か月目)`).join("、");
+
+  let html = `
+    <div class="card">
+      <div class="row"><span>勤務日数</span><b>${r.workedDays}日</b></div>
+      <div class="row"><span>勤務時間</span><b>${r.hours.toFixed(1)}時間</b></div>
+      <div class="row"><span>遅刻回数</span><b style="color:${r.lateCount > 0 ? '#e11d48' : '#0f172a'}">${r.lateCount}回</b></div>
+      <div class="row"><span>遅刻率</span><b>${r.lateEligibleDays > 0 ? r.lateRate.toFixed(1) + "%" : "―"}</b></div>
+    </div>
+    <div class="card">
+      <div class="row"><span>給与(現状)</span><b>${yen(r.salary)}</b></div>
+      <div class="row"><span>ボーナス</span><b>${yen(r.bonus)}</b></div>
+      ${planText ? `<p class="muted">${planText}</p>` : ""}
+      ${r.insEligible ? `
+        <div class="row"><span>雇用保険料</span><b>${yen(r.insDeduction)}</b></div>
+      ` : ""}
+      <div class="row"><span>振込見込み</span><b>${yen(r.netPay)}</b></div>
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 8px; font-size:13px;">打刻履歴</h3>
+      <table style="width:100%; border-collapse:collapse; font-size:12px;">
+        <thead><tr style="color:#94a3b8; text-align:left;">
+          <th>日付</th><th>出勤</th><th>退勤</th><th>勤務時間</th><th>遅刻</th>
+        </tr></thead>
+        <tbody>
+          ${r.history.map((h) => `
+            <tr style="border-top:1px solid #f1f5f9;">
+              <td>${h.date.slice(5)}</td>
+              <td>${h.in || "―"}</td>
+              <td>${h.out || "―"}</td>
+              <td>${h.workMinutes > 0 ? (h.workMinutes / 60).toFixed(1) + "h" : "―"}</td>
+              <td style="${h.late ? 'color:#e11d48; font-weight:700;' : ''}">${h.late ? "遅刻" : (h.in ? "―" : "")}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+  body.innerHTML = html;
+}
+
+function onStaffReady() { renderMyRecord(); }
+bootStaff();
+</script>
+</body>
+</html>
