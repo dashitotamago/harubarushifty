@@ -71,6 +71,7 @@
   </div>
 
 </div>
+<script src="fb-config.js"></script>
 <script src="staff-core.js"></script>
 <script>
 window.PAGE_KEY = "confirm";
@@ -301,6 +302,10 @@ async function onStaffReady() {
   document.getElementById("confirmDate").value = todayStr();
   await loadLookups();
   renderCurrentConfirm();
+}
+// 祝日の確認が(裏で)終わったら、表示中の日だけ描き直す
+function onDayInfoUpdated(date) {
+  if (confirmViewMode === "day" && document.getElementById("confirmDate").value === date) renderConfirmDay();
 }
 function renderCurrentConfirm() {
   if (confirmViewMode === "day") renderConfirmDay(); else renderConfirmPeriod();
