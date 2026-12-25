@@ -132,6 +132,7 @@
     </div>
   </div>
 </div>
+<script src="fb-config.js"></script>
 <script src="admin-core.js"></script>
 <script>
 window.PAGE_KEY = "shift";
@@ -614,7 +615,7 @@ async function deleteFromModal() {
   const err = document.getElementById("modalError");
   try {
     if (modalCtx.assignedId) {
-      await apiCall(API_URL, "deleteAssigned", { id: modalCtx.assignedId });
+      await apiCall(API_URL, "deleteAssigned", { id: modalCtx.assignedId, date: modalCtx.date });
     }
     closeModal();
     await renderGrid();
@@ -693,6 +694,10 @@ async function onAdminReady() {
   document.getElementById("gridDate").value = gridDateVal;
   await loadAdminData(["staff", "positions", "holidays", "modes"]);
   renderCurrentShift();
+}
+// 祝日・必要人数モードの確認が(裏で)終わったら、表示中の日だけ描き直す
+function onDayInfoUpdated(date) {
+  if (gridViewMode === "day" && (document.getElementById("gridDate").value || gridDateVal) === date) renderGrid();
 }
 function renderCurrentShift() {
   if (gridViewMode === "day") renderGrid(); else renderPeriod();
