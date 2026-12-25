@@ -21,6 +21,12 @@
 
     <div id="tab-settings">
       <p class="muted">管理者パスワード・打刻端末パスコードの変更は、従業員管理サイトに移動しました。</p>
+      <div class="card" id="fbImportCard" style="display:none;">
+        <h3>Firebase連携(初回コピー)</h3>
+        <p class="muted">Firebaseを使い始めるときに1回だけ行います。スプレッドシートにある希望シフト・確定シフト・提出解除の内容を、Firebaseへコピーします(何度押しても同じ結果になります)。スタッフが操作していない時間に行ってください。</p>
+        <button onclick="runFbImport()">スプレッドシートからFirebaseへコピーする</button>
+        <div id="fbImportMsg" class="muted" style="margin-top:8px;"></div>
+      </div>
       <div class="card">
         <h3>シフト種別(ポジション)</h3>
         <p class="muted">シフトを時間帯ごとに色分けするための種別を登録します(例: ホール・キッチンなど)。</p>
@@ -70,6 +76,7 @@
     </div>
   </div>
 </div>
+<script src="fb-config.js"></script>
 <script src="admin-core.js"></script>
 <script>
 window.PAGE_KEY = "settings";
@@ -304,7 +311,20 @@ async function toggleDeadlineUnlock(periodKey, unlock) {
   await renderDeadlines();
 }
 
+
+async function runFbImport() {
+  const msg = document.getElementById("fbImportMsg");
+  msg.textContent = "コピー中...(数十秒かかることがあります)";
+  try {
+    const r = await fbImportFromSheet();
+    msg.textContent = "完了しました。希望シフト " + r.halves + " 件(スタッフ×半月)、確定シフト " + r.assignedDays + " 日分をコピーしました。";
+  } catch (e) {
+    msg.textContent = "コピーに失敗しました: " + e.message;
+  }
+}
+
 async function onAdminReady() {
+  if (FB_ON) document.getElementById("fbImportCard").style.display = "";
   await loadAdminData(["positions", "holidays", "modes"]);
   renderSettingsLists();
   renderDeadlines();
