@@ -26,7 +26,7 @@ const WEEKDAY_JP = ["日","月","火","水","木","金","土"];
 function weekdayOf(dateStr) {
   return WEEKDAY_JP[new Date(dateStr + "T00:00:00").getDay()];
 }
-async function apiCall(url, action, payload) {
+async function gasCall(url, action, payload) {
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -35,6 +35,38 @@ async function apiCall(url, action, payload) {
   const json = await res.json();
   if (!json.ok) throw new Error(json.error || "unknown error");
   return json.data;
+}
+
+/* ---- Firebase連携(fb-config.js に設定を入れると有効になります。空のままならこれまでどおりGAS) ---- */
+const FB_CFG = window.SHIFLY_FB || null;
+const FB_ON = !!(FB_CFG && FB_CFG.projectId);
+const FB_ACTIONS = new Set(["getSubmitPageData", "submitShift", "setDayOff", "deleteShift", "clearShiftsInRange",
+  "getDayData", "getPeriodData", "getHolidaysInRange"]);
+let _fbMod = null;
+function fbModule() {
+  if (!_fbMod) {
+    _fbMod = import("./fb-shift.js?v=1").then((m) => {
+      m.init({ config: FB_CFG, site: "staff", gas: (a, p) => gasCall(API_URL, a, p) });
+      return m;
+    });
+  }
+  return _fbMod;
+}
+if (FB_ON) { // 先読みして、初回の表示を速くする
+  ["firebase-app", "firebase-auth", "firebase-firestore"].forEach((n) => {
+    const l = document.createElement("link");
+    l.rel = "modulepreload"; l.href = "https://www.gstatic.com/firebasejs/13.3.0/" + n + ".js";
+    document.head.appendChild(l);
+  });
+}
+async function fbSignInWith(token) {
+  if (!FB_ON) return;
+  if (!token) throw new Error("Firebase連携の設定が未完了です(管理者に連絡してください)");
+  await (await fbModule()).signIn(token);
+}
+async function apiCall(url, action, payload) {
+  if (FB_ON && FB_ACTIONS.has(action)) return (await fbModule()).run(action, payload);
+  return gasCall(url, action, payload);
 }
 
 /* ---- ブラウザ保存(localStorage)。使えない環境でも動くよう全てtry/catch ---- */
@@ -197,6 +229,11 @@ async function submitSetup() {
     if (cached) cached.hasPassword = true;
     LS.set("shifly_staffList", staffListCache);
     loggedInStaff = pendingStaff;
+    if (FB_ON) { // Firebaseにサインインするため、設定したパスワードで改めてログインしてトークンを受け取る
+      const lr = await apiCall(API_URL, "staffLogin", { name: pendingStaff.name, password: pw1 });
+      await fbSignInWith(lr.fbToken);
+      if (lr.staff) loggedInStaff = lr.staff;
+    }
     saveSession(loggedInStaff);
     enterMain();
   } catch (e) {
@@ -212,6 +249,7 @@ async function submitPassword() {
   try {
     const result = await apiCall(API_URL, "staffLogin", { name: pendingStaff.name, password: pw });
     if (!result.ok) { err.textContent = "パスワードが違います。"; err.classList.remove("hidden"); return; }
+    await fbSignInWith(result.fbToken);
     loggedInStaff = result.staff;
     saveSession(loggedInStaff);
     enterMain();
@@ -221,8 +259,9 @@ async function submitPassword() {
   }
 }
 
-function logout() {
+async function logout() {
   LS.del(SESSION_KEY);
+  if (FB_ON) { try { await (await fbModule()).signOutFb(); } catch (e) {} }
   location.reload();
 }
 
@@ -238,8 +277,13 @@ function enterMain() {
 }
 
 /* 各ページの最後に bootStaff() を呼ぶ。ログイン済みなら通信なしで即表示 */
-function bootStaff() {
+async function bootStaff() {
   const s = loadSession();
+  if (s && FB_ON) { // Firebaseにサインインしていなければ(連携を有効にした直後など)、ログインし直してもらう
+    let ok = false;
+    try { ok = await (await fbModule()).signedIn(); } catch (e) {}
+    if (!ok) { LS.del(SESSION_KEY); showLogin(); return; }
+  }
   if (s) { loggedInStaff = s; enterMain(); }
   else showLogin();
 }
