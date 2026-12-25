@@ -28,7 +28,7 @@ function toMin(hhmm) {
   return h * 60 + m;
 }
 function pad2(n) { return String(n).padStart(2, "0"); }
-async function apiCall(url, action, payload) {
+async function gasCall(url, action, payload) {
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -37,6 +37,45 @@ async function apiCall(url, action, payload) {
   const json = await res.json();
   if (!json.ok) throw new Error(json.error || "unknown error");
   return json.data;
+}
+
+/* ---- Firebase連携(fb-config.js に設定を入れると有効になります。空のままならこれまでどおりGAS) ---- */
+const FB_CFG = window.SHIFLY_FB || null;
+const FB_ON = !!(FB_CFG && FB_CFG.projectId);
+const FB_ACTIONS = new Set(["getDayData", "getPeriodData", "saveAssigned", "confirmShifts", "deleteAssigned",
+  "getHolidaysInRange", "setDateMode", "getUnlockedDatesInRange", "toggleUnlockedDate", "getSettings"]);
+let _fbMod = null;
+function fbModule() {
+  if (!_fbMod) {
+    _fbMod = import("./fb-shift.js?v=1").then((m) => {
+      m.init({ config: FB_CFG, site: "admin", gas: (a, p) => gasCall(API_URL, a, p), getModes: () => staffingModesCache });
+      return m;
+    });
+  }
+  return _fbMod;
+}
+if (FB_ON) {
+  ["firebase-app", "firebase-auth", "firebase-firestore"].forEach((n) => {
+    const l = document.createElement("link");
+    l.rel = "modulepreload"; l.href = "https://www.gstatic.com/firebasejs/13.3.0/" + n + ".js";
+    document.head.appendChild(l);
+  });
+}
+async function fbSignInWith(token) {
+  if (!FB_ON) return;
+  if (!token) throw new Error("Firebase連携の設定が未完了です(GASのスクリプトプロパティと再デプロイを確認してください)");
+  await (await fbModule()).signIn(token);
+}
+async function apiCall(url, action, payload) {
+  if (FB_ON && (FB_ACTIONS.has(action) || (action === "setSetting" && String((payload || {}).key).indexOf("unlockPeriod_") === 0))) {
+    return (await fbModule()).run(action, payload);
+  }
+  return gasCall(url, action, payload);
+}
+// スプレッドシートの内容をFirebaseへ初回コピーする(管理者のみ・設定画面のボタンから)
+async function fbImportFromSheet() {
+  const data = await gasCall(API_URL, "exportForFirebase");
+  return (await fbModule()).importAll(data);
 }
 
 /* ---- 一時保存(sessionStorage: タブを閉じると消えるので、時給などが端末に残りません) ---- */
@@ -142,6 +181,7 @@ async function doAdminLogin() {
       errEl.classList.remove("hidden");
       return;
     }
+    await fbSignInWith(result.fbToken);
     SS.set(ADMIN_SESSION_KEY, 1);
     enterMain();
   } catch (e) {
@@ -166,7 +206,8 @@ async function requestPasswordReset() {
   }
 }
 
-function logout() {
+async function logout() {
+  if (FB_ON) { try { await (await fbModule()).signOutFb(); } catch (e) {} }
   try { sessionStorage.clear(); } catch (e) {}
   location.reload();
 }
@@ -180,7 +221,13 @@ function enterMain() {
 }
 
 /* 各ページの最後に bootAdmin() を呼ぶ */
-function bootAdmin() {
-  if (SS.get(ADMIN_SESSION_KEY)) enterMain();
-  else showLogin();
+async function bootAdmin() {
+  if (SS.get(ADMIN_SESSION_KEY)) {
+    if (FB_ON) { // Firebaseにサインインしていなければ(他のサイトのログインだけの場合など)、ログインし直してもらう
+      let ok = false;
+      try { ok = await (await fbModule()).signedIn(); } catch (e) {}
+      if (!ok) { showLogin(); return; }
+    }
+    enterMain();
+  } else showLogin();
 }
